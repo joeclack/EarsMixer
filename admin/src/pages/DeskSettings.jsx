@@ -21,7 +21,7 @@ async function loadSettings() {
     deskType: config.desk.type || "digico",
     serverName: config.server.name || "", serverIp: config.server.ip, serverPort: String(config.server.port), oscPort: String(config.osc.port),
     deskIp: config.desk.ip || "", deskPort: String(config.desk.port || 9000), debug: config.debug === true,
-    aux: aux.map((entry, index) => ({ number: index + 1, enabled: entry.enabled, name: entry.name, colour: entry.colour, icon: entry.icon || "" })),
+    aux: aux.map((entry, index) => ({ number: entry.number ?? index + 1, enabled: entry.enabled, name: entry.name, colour: entry.colour, icon: entry.icon || "" })),
     channels: channels.map((entry, index) => ({ number: index + 1, enabled: entry.enabled, name: entry.name, order: entry.order, title: entry.title || "", colour: entry.colour || "", icon: entry.icon || "" }))
       .sort((a, b) => a.order - b.order),
   } };
@@ -35,6 +35,7 @@ function formBody(form) {
   body.set("desk_ip", form.deskIp.trim()); body.set("desk_port", form.deskPort);
   if (form.debug) body.set("debug", "debug");
   for (const aux of form.aux) {
+    body.append("auxNumber[]", String(aux.number));
     body.append("auxEnabled[]", String(aux.enabled)); body.append("auxName[]", aux.name);
     body.append("auxColour[]", aux.colour); body.append("auxIcon[]", aux.icon);
   }
@@ -236,7 +237,7 @@ export function DeskSettings({ status, reload }) {
         </div>
         <div className="desk-state">
           <span className={"dot dot-" + (status.loaded ? "ok" : "warn")}></span>
-          <span className="grow">{status.loaded ? "Desk is answering. " + form.channels.length + " channels and " + form.aux.length + " " + connected.mixesLabel + " loaded." : desk.fields.address ? "Waiting for the desk to answer at " + (form.deskIp || "the address above") + "." : "Waiting for the desk."}</span>
+          <span className="grow">{status.loaded ? "Desk is answering. Channels: " + form.channels.length + ". " + connected.mixesLabel + ": " + form.aux.length + "." : desk.fields.address ? "Waiting for the desk to answer at " + (form.deskIp || "the address above") + "." : "Waiting for the desk."}</span>
           <span className="muted small mono">This server: {form.serverIp}</span>
         </div>
         <label className="check"><Check checked={form.debug} label="Log debug messages" onChange={debug => set({ debug })} /><span>Log debug messages</span></label>

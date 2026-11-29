@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **External devices are removed.** The server no longer forwards level changes to other OSC devices or accepts OSC from them. Only the desk may send OSC. Saved external devices are dropped the next time desk settings are saved.
+- **Presets are removed** from the desk settings. Use templates for saved layouts. An existing `presets.json` is left where it is but ignored.
+
 ## 1.22.2 — 2026-11-28
 
 Product version: **1.22.2**. Node package version: **2.24.1**.

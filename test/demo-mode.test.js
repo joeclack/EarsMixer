@@ -37,7 +37,7 @@ test("demo settings are separate, use the real web port and leave real settings 
   assert.deepEqual(demo.server, { name: "EarsMixer Demo", port: 8123 });
   assert.deepEqual(demo.desk, { ip: "127.0.0.1", port: DEMO_DESK_PORT });
   assert.deepEqual(demo.osc, { port: DEMO_OSC_PORT });
-  assert.deepEqual(demo.externalDevices, []);
+  assert.equal("externalDevices" in demo, false);
   assert.equal(env.OSC_WEBMIXER_DEMO, "1");
   assert.equal(env.OSC_WEBMIXER_CONFIG_DIR, path.join(home, "demo", "config"));
   assert.equal(env.OSC_WEBMIXER_DATA_DIR, path.join(home, "demo", "data"));

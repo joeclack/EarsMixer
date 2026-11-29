@@ -222,7 +222,7 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     assert((await (await request("/api/templates")).json()).templates.some(entry => entry.id === template.id));
 
     // Enable protection through the real running backend, then verify both dashboards
-    // and native v2 settings/preset APIs use the same session cookie.
+    // and native settings APIs use the same session cookie.
     const password = "demo-admin-password";
     response = await request("/api/admin/password", "PUT", { password });
     const trayConnection = await fetch(base + "/api/connection");
@@ -232,7 +232,7 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     assert.equal(response.status, 200);
     assert.match(response.headers.get("set-cookie"), /HttpOnly/);
     const setupSession = response.headers.get("set-cookie").split(";")[0];
-    for (const route of ["/api/admin/status", "/config", "/aux", "/channels", "/api/presets"]) {
+    for (const route of ["/api/admin/status", "/config", "/aux", "/channels"]) {
       assert.equal((await request(route)).status, 401, route);
     }
     for (const route of ["/admin", "/admin.html", "/desk-settings.html"]) {
@@ -242,9 +242,6 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     }
     assert.equal((await request("/api/admin/templates", "PUT", { name: "Unauthenticated", config: templateConfig })).status, 401);
     assert.equal((await request("/api/admin/mixer-url", "PUT", { url: "ears.glow.uk" })).status, 401);
-    assert.equal((await request("/api/presets/save-current-state", "POST", { name: "Unauthenticated" })).status, 401);
-    assert.equal((await request("/api/presets/example/load", "POST", {})).status, 401);
-    assert.equal((await request("/api/presets/example", "DELETE", {})).status, 401);
     assert.equal((await fetch(base + "/admin", { method: "POST", redirect: "manual",
       headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: base }, body: "server_port=9999" })).status, 302);
     assert.equal(await fs.readFile(path.join(directory, "global.json"), "utf8"), publicConfig,

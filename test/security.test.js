@@ -1,12 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { allowedOscSource, sameOrigin, localRequest, createRateLimit, readExternalDevices, validAddress, trustedHost } = require("../lib/server/security.js");
+const { allowedOscSource, sameOrigin, localRequest, createRateLimit, validAddress, trustedHost } = require("../lib/server/security.js");
 
-test("OSC is accepted only from the desk and configured external devices", () => {
+test("OSC is accepted only from the desk", () => {
   const config = { desk: { ip: "192.168.1.50" }, externalDevices: [{ ip: "192.168.1.60" }] };
   assert.equal(allowedOscSource("192.168.1.50", config), true);
   assert.equal(allowedOscSource("::ffff:192.168.1.50", config), true);
-  assert.equal(allowedOscSource("192.168.1.60", config), true);
+  // Settings saved before 2.0 may still list external devices; they are ignored.
+  assert.equal(allowedOscSource("192.168.1.60", config), false);
   assert.equal(allowedOscSource("192.168.1.99", config), false);
   // A desk entered as a hostname, or not set yet, cannot be compared.
   assert.equal(allowedOscSource("192.168.1.99", { desk: { ip: "desk.local" } }), true);
@@ -38,15 +39,6 @@ test("the message rate limit resets each second", () => {
   assert.deepEqual([accept(), accept(), accept(), accept()], [true, true, true, false]);
   time += 1000;
   assert.equal(accept(), true);
-});
-
-test("external devices are validated as a whole", () => {
-  assert.deepEqual(readExternalDevices({}), []);
-  const body = { externalName: [" Lights "], externalIP: ["192.168.1.70"], externalReceive: ["9001"], externalBroadcast: ["true"], externalLoopback: ["false"] };
-  assert.deepEqual(readExternalDevices(body), [{ broadcast: true, name: "Lights", ip: "192.168.1.70", port: 9001, loopback: false }]);
-  assert.deepEqual(readExternalDevices({ ...body, externalIP: ["lights.local"] })[0].ip, "lights.local");
-  for (const bad of [{ externalIP: ["not an address"] }, { externalReceive: ["70000"] }, { externalName: [""] }, { externalName: "Lights" }, { externalIP: [] }])
-    assert.equal(readExternalDevices({ ...body, ...bad }), null);
 });
 
 test("admin requests must use a name this server answers to, not a website's domain", () => {

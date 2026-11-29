@@ -8,7 +8,7 @@ import { arrowMove, useSortable } from "../sortable.js";
 import { move } from "../templates-model.mjs";
 import { Button, Empty, Grip, Message, Panel } from "../ui.jsx";
 
-const sections = [["connection", "Connection"], ["aux", "AUX mixes"], ["channels", "Channels"], ["links", "Linked channels"], ["external", "External devices"], ["presets", "Presets"]];
+const sections = [["connection", "Connection"], ["aux", "AUX mixes"], ["channels", "Channels"], ["links", "Linked channels"]];
 const validPort = value => /^\d+$/.test(String(value)) && Number(value) >= 1 && Number(value) <= 65535;
 
 async function loadSettings() {
@@ -16,7 +16,6 @@ async function loadSettings() {
   return {
     serverName: config.server.name || "", serverIp: config.server.ip, serverPort: String(config.server.port), oscPort: String(config.osc.port),
     deskIp: config.desk.ip || "", deskPort: String(config.desk.port || 9000), debug: config.debug === true,
-    externals: (config.externalDevices || []).map(device => ({ name: device.name, ip: device.ip, port: String(device.port), broadcast: !!device.broadcast, loopback: !!device.loopback })),
     aux: aux.map((entry, index) => ({ number: index + 1, enabled: entry.enabled, name: entry.name, colour: entry.colour, icon: entry.icon || "" })),
     channels: channels.map((entry, index) => ({ number: index + 1, enabled: entry.enabled, name: entry.name, order: entry.order, title: entry.title || "", colour: entry.colour || "", icon: entry.icon || "" }))
       .sort((a, b) => a.order - b.order),
@@ -29,10 +28,6 @@ function formBody(form) {
   body.set("server_port", form.serverPort); body.set("osc_port", form.oscPort);
   body.set("desk_ip", form.deskIp.trim()); body.set("desk_port", form.deskPort);
   if (form.debug) body.set("debug", "debug");
-  for (const device of form.externals) {
-    body.append("externalName[]", device.name); body.append("externalIP[]", device.ip.trim()); body.append("externalReceive[]", device.port);
-    body.append("externalBroadcast[]", String(device.broadcast)); body.append("externalLoopback[]", String(device.loopback));
-  }
   for (const aux of form.aux) {
     body.append("auxEnabled[]", String(aux.enabled)); body.append("auxName[]", aux.name);
     body.append("auxColour[]", aux.colour); body.append("auxIcon[]", aux.icon);
@@ -97,42 +92,6 @@ function Field({ label, hint, className = "", ...props }) {
   return <label className={"field " + className}>{label}<input {...props} />{hint ? <span>{hint}</span> : null}</label>;
 }
 
-function Presets({ onLoaded, disabled }) {
-  const [presets, setPresets] = useState(null);
-  const [name, setName] = useState("");
-  const { busy, message, run } = useAction();
-  const refresh = () => api("/api/presets").then(setPresets);
-  useEffect(() => { void run(refresh); }, []);
-  const save = async event => {
-    event.preventDefault();
-    if (await run(() => api("/api/presets/save-current-state", { method: "POST", body: { name: name.trim() } }), "Preset saved.")) { setName(""); await refresh(); }
-  };
-  const load = async preset => {
-    if (!window.confirm("Load preset “" + preset.name + "”? It replaces which AUX mixes and channels are shown, and reconnects every device.")) return;
-    if (await run(() => api("/api/presets/" + encodeURIComponent(preset.uuid) + "/load", { method: "POST" }), "Loaded “" + preset.name + "”.")) await onLoaded();
-  };
-  const remove = async preset => {
-    if (!window.confirm("Delete preset “" + preset.name + "”?")) return;
-    if (await run(() => api("/api/presets/" + encodeURIComponent(preset.uuid), { method: "DELETE" }), "Deleted “" + preset.name + "”.")) await refresh();
-  };
-  return <Panel title="Presets" flush>
-    <p className="hint">A preset stores which AUX mixes and channels are shown, with their colours, icons and order. It saves the settings currently in use, not unsaved edits.</p>
-    <form className="inline-form padded" onSubmit={save}>
-      <Field label="New preset name" className="grow" value={name} maxLength={80} required onInput={event => setName(event.currentTarget.value)} />
-      <Button kind="primary" type="submit" disabled={busy || disabled || !name.trim()}>Save preset</Button>
-    </form>
-    <div className="message-row"><Message message={message} /></div>
-    {presets === null ? <Empty>Loading…</Empty> : presets.length ? <ul className="preset-list">
-      {presets.map(preset => <li key={preset.uuid}>
-        <span className="grow"><span className="strong">{preset.name}</span><br /><span className="muted small mono">{preset.lastChanged ? new Date(preset.lastChanged).toLocaleString() : ""}</span></span>
-        <Button disabled={busy || disabled} onClick={() => load(preset)}>Load</Button>
-        <a className="button button-plain" href={"/api/presets/" + encodeURIComponent(preset.uuid) + "/download"}>Download</a>
-        <Button kind="danger" disabled={busy} onClick={() => remove(preset)}>Delete</Button>
-      </li>)}
-    </ul> : <Empty>No presets yet.</Empty>}
-  </Panel>;
-}
-
 // A link's suggested name: the first channel's name without a trailing left or right, so "Gtr 1 L" becomes "Gtr 1".
 const pairName = label => label.replace(/[\s_-]+\(?(?:l|r|left|right)\)?$/i, "").trim() || label;
 
@@ -185,7 +144,11 @@ function LinkedChannels({ disabled }) {
 }
 
 export function DeskSettings({ status, reload }) {
-  const [section, setSection] = useState(() => sessionStorage.getItem("adminDeskSection") || "connection");
+  const [section, setSection] = useState(() => {
+    // A section saved before one was removed opens Connection instead.
+    const saved = sessionStorage.getItem("adminDeskSection");
+    return sections.some(([id]) => id === saved) ? saved : "connection";
+  });
   const [form, setForm] = useState(null);
   const [saved, setSaved] = useState("");
   const { busy, message, run, setMessage } = useAction();
@@ -207,8 +170,6 @@ export function DeskSettings({ status, reload }) {
     if (new TextEncoder().encode(form.serverName.trim()).length > 63) return ["connection", "Shorten the server name. Some characters, such as emoji, count as more than one."];
     if (!form.deskIp.trim()) return ["connection", "Enter the desk's IP address."];
     if (![form.serverPort, form.oscPort, form.deskPort].every(validPort)) return ["connection", "Ports must be numbers between 1 and 65535."];
-    const device = form.externals.find(entry => !entry.name.trim() || !entry.ip.trim() || !validPort(entry.port));
-    if (device) return ["external", "Each external device needs a name, an address and a port between 1 and 65535."];
     return null;
   };
   const save = async () => {
@@ -291,24 +252,7 @@ export function DeskSettings({ status, reload }) {
         </ul> : waiting}
       </Panel> : null}
 
-      {section === "external" ? <Panel title="External devices" flush actions={<Button onClick={() => set({ externals: [...form.externals, { name: "", ip: "", port: "", broadcast: true, loopback: false }] })}>Add device</Button>}>
-        <p className="hint">Other OSC devices, such as a lighting desk, that should receive level changes or send their own.</p>
-        {form.externals.length ? <div className="table-scroll"><table style={{ minWidth: "720px" }}>
-          <thead><tr><th scope="col">Name</th><th scope="col">Address</th><th scope="col">Port</th><th scope="col">Receives changes</th><th scope="col">Echo own changes</th><th scope="col"></th></tr></thead>
-          <tbody>{form.externals.map((device, index) => <tr key={index}>
-            <td><input className="cell-input" value={device.name} maxLength={80} aria-label="Device name" onInput={event => setRow("externals", index, { name: event.currentTarget.value })} /></td>
-            <td><input className="cell-input mono" value={device.ip} aria-label="Device address" onInput={event => setRow("externals", index, { ip: event.currentTarget.value })} /></td>
-            <td><input className="cell-input mono port-input" value={device.port} inputMode="numeric" aria-label="Device port" onInput={event => setRow("externals", index, { port: event.currentTarget.value })} /></td>
-            <td><Check checked={device.broadcast} label={"Send changes to " + (device.name || "this device")} onChange={broadcast => setRow("externals", index, { broadcast })} /></td>
-            <td><Check checked={device.loopback} label={"Echo changes back to " + (device.name || "this device")} onChange={loopback => setRow("externals", index, { loopback })} /></td>
-            <td><Button kind="danger" aria-label={"Remove " + (device.name || "this device")} onClick={() => set({ externals: form.externals.filter((_, at) => at !== index) })}>Remove</Button></td>
-          </tr>)}</tbody>
-        </table></div> : <Empty>No external devices.</Empty>}
-      </Panel> : null}
-
       {section === "links" ? <LinkedChannels disabled={dirty} /> : null}
-
-      {section === "presets" ? <Presets disabled={dirty} onLoaded={async () => { await load(); await reload(); }} /> : null}
 
       {dirty || message.text ? <div className={"save-bar" + (dirty ? " save-bar-dirty" : "")} role="status">
         <span className={"grow" + (message.error ? " message-error" : "")}>{message.text || <><span className="strong">Unsaved changes.</span> Saving reconnects every device for a moment.</>}</span>

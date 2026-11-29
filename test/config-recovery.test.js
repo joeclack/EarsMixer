@@ -17,7 +17,7 @@ const damaged = (directory, name) => fs.readdirSync(directory).filter(file => fi
 test("a damaged settings file is set aside and the last good copy is used", () => {
   const directory = temporaryFolder();
   const config = configManager(directory);
-  const first = { debug: false, server: { port: 8080 }, osc: { port: 8000 }, desk: { ip: "192.168.1.50", port: 9000 }, externalDevices: [] };
+  const first = { debug: false, server: { port: 8080 }, osc: { port: 8000 }, desk: { ip: "192.168.1.50", port: 9000 } };
   config.saveGlobalConfig(first);
   config.saveGlobalConfig({ ...first, desk: { ip: "192.168.1.51", port: 9000 } });
   // The save before the last one is kept as the backup.
@@ -38,16 +38,6 @@ test("with no readable copy the defaults are used and nothing is lost", () => {
   assert.deepEqual(config.getCurrentStateOrDefault().channels, []);
   assert.equal(damaged(directory, "global.json").length, 1);
   assert.equal(damaged(directory, "state.json").length, 1);
-});
-
-test("a damaged presets file is not overwritten by the next preset", () => {
-  const directory = temporaryFolder();
-  const config = configManager(directory);
-  fs.writeFileSync(path.join(directory, "presets.json"), '[{"name": "Sunday"');
-  assert.deepEqual(config.getPresets(), []);
-  config.saveCurrentStateAsPreset({ auxes: [], channels: [] }, "Monday");
-  assert.deepEqual(config.getPresets().map(preset => preset.name), ["Monday"]);
-  assert.equal(fs.readFileSync(path.join(directory, damaged(directory, "presets.json")[0]), "utf8"), '[{"name": "Sunday"');
 });
 
 test("a damaged file is not kept as the backup", () => {

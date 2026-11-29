@@ -24,13 +24,13 @@ const publicAddress = bindAddress === "0.0.0.0" ? (getMainIPAddress() || "127.0.
 const url = process.env.OSC_WEBMIXER_PUBLIC_URL || `http://${publicAddress}:${webPort}`;
 
 fs.mkdirSync(configDirectory, { recursive: true });
+const { externalDevices, ...keptConfig } = savedConfig;
 fs.writeFileSync(configPath, JSON.stringify({
-  ...savedConfig,
+  ...keptConfig,
   debug: false,
   server: { ...savedConfig.server, port: webPort },
   osc: { port: oscPort },
-  desk: { ip: "127.0.0.1", port: deskPort },
-  externalDevices: []
+  desk: { ip: "127.0.0.1", port: deskPort }
 }, null, 2) + "\n");
 
 const children = new Set();

@@ -1,6 +1,6 @@
 # EarsMixer server plan
 
-EarsMixer lets musicians adjust their own DiGiCo AUX mixes while engineers manage the desk connection and shared settings.
+EarsMixer lets musicians adjust their own AUX mixes on supported desks while engineers manage the desk connection and shared settings.
 
 ## Existing capabilities
 
@@ -18,3 +18,29 @@ Use this checklist for the release under review. Record the versions, hardware o
 - [ ] Check fresh installs and upgrades on affected operating systems. Confirm settings and data survive and release metadata matches the artifacts.
 
 **Ready when** the affected release checks have evidence, including any cases that require a real desk or installer.
+
+## 2.0: desk-agnostic server
+
+EarsMixer 2.0 makes the server independent of any one desk, so new consoles can be added as drivers without touching the core, the web mixer or the app. DiGiCo becomes the first driver and Behringer X32 (and Midas M32, which uses the same protocol) the second.
+
+Work happens on the `v2` branch, landed as a series of PRs into it, and merges into `main` when the section is ready. The product version becomes **2.0.0**. The app moves to **2.0.0** on its own `v2` branch, and 2.0 servers and apps only work with each other.
+
+### Design
+
+- **Mix model.** The server holds desk-neutral state: channels (number, name, colour), mixes (number, name, stereo or mono), sends per channel and mix (level, pan, on) and the current scene (number, name). Units are fixed whatever the desk: level in dB (`-Infinity` to the desk's maximum), pan from `-1` to `1`, on as a boolean. The cache, templates, channel links, presence, desk layout and admin views use only this model.
+- **Drivers.** Each desk is a folder in `lib/drivers/<id>/` that exports metadata (`id`, `label`, default ports, settings fields, capabilities such as `pan`, `mute`, `stereoMixes`, `scenes`) and implements `connect`, `disconnect`, `requestSend` and `setSend`. A driver reports `inventory`, `send`, `name`, `scene`, `connected` and `disconnected` events. It owns its transport, keepalives, address mapping and value conversion. Drivers ship in this repository only, so the interface is internal and unversioned.
+- **Client protocol.** The WebSocket API carries typed JSON messages (for example `{ type: "send", channel, mix, level, pan, on }`, `inventory`, `scene`, `capabilities`) instead of DiGiCo OSC addresses. The hello message carries a protocol version, and the server refuses older clients with a message telling the musician to update the app.
+- **Naming.** Code and the API say "mix" instead of "AUX". The UI keeps the term the desk uses, which the driver supplies.
+- **Settings.** `desk.type` selects the driver and `desk.<settings>` holds its fields. The admin desk page shows a desk picker and the selected driver's fields.
+
+### Steps
+
+- [ ] **Core and DiGiCo driver.** Add the mix model and driver interface. Move the DiGiCo OSC code from `lib/server/desk.js` into `lib/drivers/digico/` and run the core on the mix model. Behaviour with a DiGiCo desk stays the same, and the existing tests pass or are moved to the model.
+- [ ] **Neutral client protocol.** Replace OSC addresses in the WebSocket API, `lib/server/clients.js`, `links.js` and `web/mixer.js` with typed messages, add the protocol version check and send capabilities so clients hide pan and mute when a desk lacks them. Companion PR in EarsMixerApp `v2`.
+- [ ] **Demo driver.** Turn `lib/demo-desk.js` into a `demo` driver that needs no network. Keep demo mode on Windows and macOS and `npm run mock-desk` working.
+- [ ] **External devices.** Decide whether forwarding to external OSC devices stays as a DiGiCo-only option or is removed, and update settings, `security.js` and the docs.
+- [ ] **Settings and migration.** Add `desk.type` with a desk picker in the admin dashboard. Existing `global.json`, `state.json` and `presets.json` load as `digico` with their channel and mix numbers unchanged, and the `.bak` recovery still works.
+- [ ] **X32 driver.** OSC over UDP on port 10023, with `/xremote` renewed every few seconds. Map sends to `/ch/NN/mix/MM/level|on|pan`, names to `/ch/NN/config/name` and `/bus/MM/config/name`, stereo mixes to `/config/buslink`, and scenes to the X32 show and scene addresses. Convert the X32 fader law to dB. Add an X32 mode to the mock desk and unit tests for address and value conversion.
+- [ ] **Docs and release.** Update the README, the in-app and website wording ("DiGiCo" to supported desks), `lib/AGENTS.md`, the changelog and installers. Bump the product to 2.0.0.
+
+**Ready when** a DiGiCo desk and an X32 each pass the release checks with the 2.0 app and browser mixer, existing 1.x settings and templates upgrade on Windows and macOS, and an older app is refused with an update message.

@@ -67,27 +67,27 @@ test("the DiGiCo driver converts pans and mutes and is the default desk", () => 
   assert(listDrivers().some(meta => meta.id === "digico" && meta.capabilities.pan));
 });
 
-test("client messages keep the DiGiCo addresses and units whatever the desk", () => {
-  assert.deepEqual(protocol.readSendMessage({ address: "/Input_Channels/3/Aux_Send/2/send_level", args: [-6] }),
-    { channel: 3, mix: 2, parameter: "level", query: false, value: -6 });
-  assert.deepEqual(protocol.readSendMessage({ address: "/Input_Channels/3/Aux_Send/2/send_pan", args: [0.75] }).value, 0.5);
-  assert.deepEqual(protocol.readSendMessage({ address: "/Input_Channels/3/Aux_Send/2/send_on", args: [0] }).value, false);
-  assert.deepEqual(protocol.readSendMessage({ address: "/Input_Channels/3/Aux_Send/2/send_on/?", args: [] }),
-    { channel: 3, mix: 2, parameter: "on", query: true });
+test("client messages use channel and mix numbers in mix model units", () => {
+  const set = (parameter, value) => ({ set: { channel: 3, mix: 2, parameter, value } });
+  assert.deepEqual(protocol.readSendMessage(set("level", -6)), { channel: 3, mix: 2, parameter: "level", query: false, value: -6 });
+  assert.equal(protocol.readSendMessage(set("pan", -0.5)).value, -0.5);
+  assert.equal(protocol.readSendMessage(set("on", false)).value, false);
+  assert.deepEqual(protocol.readSendMessage({ get: { channel: 3, mix: 2, parameter: "on" } }), { channel: 3, mix: 2, parameter: "on", query: true });
   for (const message of [
-    { address: "/Input_Channels/3/Aux_Send/2/send_level", args: [11] },
-    { address: "/Input_Channels/3/Aux_Send/2/send_level", args: [] },
-    { address: "/Input_Channels/3/Aux_Send/2/send_pan", args: [-0.1] },
-    { address: "/Input_Channels/3/Aux_Send/2/send_on", args: [2] },
-    { address: "/Input_Channels/3/Aux_Send/2/send_on/?", args: [1] },
-    { address: "/Console/Session/!", args: [] },
-    { address: 5, args: [] },
+    set("level", 11), set("level", undefined), set("pan", 1.5), set("on", 1), set("mute", true),
+    { set: { channel: 0, mix: 2, parameter: "level", value: 0 } },
+    { get: { channel: 3, mix: "2", parameter: "level" } },
+    { get: [3, 2, "level"] },
+    { address: "/Input_Channels/3/Aux_Send/2/send_level", args: [-6] },
     null,
   ]) assert.equal(protocol.readSendMessage(message), null, JSON.stringify(message));
-  assert.deepEqual(protocol.sendMessage(3, 2, "pan", 0), { address: "/Input_Channels/3/Aux_Send/2/send_pan", args: [0.5] });
-  assert.deepEqual(protocol.sendMessage(3, 2, "on", true), { address: "/Input_Channels/3/Aux_Send/2/send_on", args: [1] });
-  assert.deepEqual(protocol.nameMessage("mix", 4, "Drums"), { address: "/Aux_Outputs/4/Buss_Trim/name", args: ["Drums"] });
-  assert.deepEqual(protocol.nameMessage("channel", 1, "Kick"), { address: "/Input_Channels/1/Channel_Input/name", args: ["Kick"] });
-  assert.deepEqual(protocol.sceneMessage("Verse"), { address: "/SnapshotName", args: ["Verse"] });
-  assert.deepEqual(protocol.reloadMessage(), { address: "/MixReload", args: [] });
+  assert.deepEqual(protocol.sendMessage(3, 2, "pan", 0), { send: { channel: 3, mix: 2, parameter: "pan", value: 0 } });
+  assert.deepEqual(protocol.nameMessage("mix", 4, "Drums"), { mixName: { mix: 4, name: "Drums" } });
+  assert.deepEqual(protocol.nameMessage("channel", 1, "Kick"), { channelName: { channel: 1, name: "Kick" } });
+  assert.deepEqual(protocol.sceneMessage("Verse"), { scene: { name: "Verse" } });
+  assert.deepEqual(protocol.reloadMessage(), { mixReload: true });
+  assert.equal(protocol.requestedVersion("/?protocol=2"), 2);
+  assert.equal(protocol.requestedVersion("/?role=observer&protocol=2"), 2);
+  assert.equal(protocol.requestedVersion("/"), 0);
+  assert.equal(protocol.requestedVersion("/?protocol=two"), 0);
 });

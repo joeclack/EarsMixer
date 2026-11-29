@@ -60,6 +60,9 @@ class Control {
   releasePointerCapture() { this.pointerId = null; }
 }
 
+// A short description of a send message: "get 2/4/level" or "set 2/4/pan".
+const describe = message => (message.get ? "get " : message.set ? "set " : "") + [message.get || message.set].map(body => body && body.channel + "/" + body.mix + "/" + body.parameter)[0];
+
 function createMixer(source = mixerSource, storage = new Map()) {
   const controls = new Map();
   const documentEvents = new Control();
@@ -123,8 +126,14 @@ function createMixer(source = mixerSource, storage = new Map()) {
     channels: [{ channel: 65, label: "Guitar", enabled: true, order: 2 }, { channel: 2, label: "Vocal", enabled: true, order: 1 }, { channel: 3, label: "Hidden", enabled: false }],
     aux: [{ channel: 2, label: "Joe", enabled: true, colour: "#123456" }, { channel: 4, label: "Band", enabled: true, colour: "#ff0000" }, { channel: 1, label: "Hidden", enabled: false }],
   } });
-  const level = (channel, aux, db) => message({ address: `/Input_Channels/${channel}/Aux_Send/${aux}/send_level`, args: [db] });
-  return { controls, run, message, slider, socket, tick, level, writes: () => socket().sent.filter(message => /\/send_level$/.test(message.address || "")) };
+  const send = (channel, aux, parameter, value) => message({ send: { channel, mix: aux, parameter, value } });
+  const level = (channel, aux, db) => send(channel, aux, "level", db);
+  // Pan on the wire runs from -1 (left) to 1 (right).
+  const pan = (channel, aux, value) => send(channel, aux, "pan", value);
+  return { controls, run, message, slider, socket, tick, level, pan,
+    writes: () => socket().sent.filter(message => message.set?.parameter === "level"),
+    queries: () => socket().sent.filter(message => message.get).map(describe),
+    sends: () => socket().sent.filter(message => message.set) };
 }
 
 test("production mixer autosaves a local nickname, shares it live and has no template flow", () => {
@@ -172,8 +181,8 @@ test("mixer filters enabled controls, sorts configured order and queries actual 
   assert.deepEqual(mixer.controls.get("aux").options.map(option => option.value), ["2", "4"]);
   assert.deepEqual(mixer.socket().sent[0], { selectedAux: 2 });
   mixer.tick(30);
-  assert.deepEqual(mixer.socket().sent.filter(message => message.address).map(message => message.address), [
-    "/Input_Channels/2/Aux_Send/2/send_level/?", "/Input_Channels/65/Aux_Send/2/send_level/?",
+  assert.deepEqual(mixer.queries(), [
+    "get 2/2/level", "get 65/2/level",
   ]);
 });
 
@@ -235,8 +244,8 @@ test("set all levels off requires confirmation and loaded channels, scopes write
     mixer.controls.get("channels").children[1].hidden = true;
     button.dispatchEvent({ type: "click" });
     mixer.tick(100);
-    assert.deepEqual(mixer.writes().map(message => message.address).sort(), ["/Input_Channels/2/Aux_Send/2/send_level", "/Input_Channels/65/Aux_Send/2/send_level"]);
-    assert(mixer.writes().every(message => message.args[0] === -150));
+    assert.deepEqual(mixer.writes().map(describe).sort(), ["set 2/2/level", "set 65/2/level"]);
+    assert(mixer.writes().every(message => message.set.value === -150));
     assert.equal(mixer.controls.get("channels").children[0].querySelector(".level-readout").textContent, "−∞ dB");
     mixer.socket().close();
     assert.equal(button.disabled, true);
@@ -249,12 +258,12 @@ test("setting levels off in pan mode preserves pan and targets only send levels"
   for (const source of [mixerSource, fs.readFileSync(path.join(__dirname, "../web/mixer.min.js"), "utf8")]) {
     const mixer = createMixer(source);
     mixer.controls.get("panMode").dispatchEvent({ type: "click" });
-    mixer.message({ address: "/Input_Channels/2/Aux_Send/2/send_pan", args: [0.8] });
-    mixer.message({ address: "/Input_Channels/65/Aux_Send/2/send_pan", args: [0.2] });
+    mixer.pan(2, 2, 0.6);
+    mixer.pan(65, 2, -0.6);
     mixer.run("confirm = () => true");
     mixer.controls.get("setAllLevelsOff").dispatchEvent({ type: "click" });
-    assert.deepEqual(mixer.writes().map(m => m.args[0]), [-150, -150]);
-    assert(mixer.writes().every(m => m.address.endsWith("/send_level")));
+    assert.deepEqual(mixer.sends().map(m => m.set.value), [-150, -150]);
+    assert(mixer.sends().every(m => m.set.parameter === "level"));
     assert.equal(mixer.slider(2).value, "0.8"); assert.equal(mixer.slider(65).value, "0.2");
   }
 });
@@ -294,11 +303,11 @@ test("slider traffic is coalesced and a native commit flushes the final value im
   assert.equal(mixer.writes().length, 0);
   mixer.tick(1);
   assert.equal(mixer.writes().length, 1);
-  assert.equal(mixer.writes()[0].address, "/Input_Channels/65/Aux_Send/2/send_level");
-  assert.ok(Math.abs(mixer.writes()[0].args[0] - mixer.run("sliderToDb(0.4)")) < 1e-8);
+  assert.equal(describe(mixer.writes()[0]), "set 65/2/level");
+  assert.ok(Math.abs(mixer.writes()[0].set.value - mixer.run("sliderToDb(0.4)")) < 1e-8);
   slider.value = "1"; slider.dispatchEvent({ type: "input" }); slider.dispatchEvent({ type: "change" });
   assert.equal(mixer.writes().length, 2);
-  assert.equal(mixer.writes()[1].args[0], 10);
+  assert.equal(mixer.writes()[1].set.value, 10);
   mixer.tick(100);
   assert.equal(mixer.writes().length, 2);
 });
@@ -312,8 +321,8 @@ test("switching AUX cancels old queries and pending writes, then disables faders
   mixer.tick(100);
   assert.equal(mixer.writes().length, 0);
   assert.equal(slider.disabled, true);
-  assert.equal(mixer.socket().sent.some(message => message.address === "/Input_Channels/65/Aux_Send/2/send_level/?"), false);
-  assert.equal(mixer.socket().sent.some(message => message.address === "/Input_Channels/65/Aux_Send/4/send_level/?"), true);
+  assert.equal(mixer.queries().includes("get 65/2/level"), false);
+  assert.equal(mixer.queries().includes("get 65/4/level"), true);
   mixer.level(65, 2, 0);
   assert.equal(slider.disabled, true);
   mixer.level(65, 4, -20);
@@ -342,7 +351,7 @@ test("a snapshot mix reload invalidates faders and requeries the selected AUX wi
   const previousValues = [mixer.slider(2).value, slider.value];
   const previousReadouts = rows.map(row => row.querySelector('.level-readout').textContent);
   mixer.socket().sent.length = 0;
-  mixer.message({ address: "/MixReload", args: [] });
+  mixer.message({ mixReload: true });
   assert.equal(mixer.slider(2).disabled, true);
   assert.equal(slider.disabled, true);
   assert.equal(slider.dataset.ready, "false");
@@ -353,14 +362,14 @@ test("a snapshot mix reload invalidates faders and requeries the selected AUX wi
   assert.deepEqual(mixer.socket().sent[0], { selectedAux: 2 });
   mixer.tick(100);
   assert.equal(mixer.writes().length, 0);
-  assert.deepEqual(mixer.socket().sent.filter(message => message.address).map(message => message.address), [
-    "/Input_Channels/2/Aux_Send/2/send_level/?", "/Input_Channels/65/Aux_Send/2/send_level/?",
+  assert.deepEqual(mixer.queries(), [
+    "get 2/2/level", "get 65/2/level",
   ]);
   mixer.level(65, 2, -10);
   assert.equal(slider.disabled, false);
   assert.equal(mixer.slider(2).disabled, true);
   assert.equal(mixer.slider(2).value, previousValues[0]);
-  mixer.message({ address: "/MixReload", args: [] });
+  mixer.message({ mixReload: true });
   assert.equal(mixer.slider(2).value, previousValues[0]);
   const aux = mixer.controls.get('aux'); aux.value = '4'; aux.dispatchEvent({ type: 'change' });
   assert.equal(mixer.slider(2).value, '0');
@@ -381,21 +390,21 @@ for (const [name, source] of [["source", mixerSource], ["production", fs.readFil
     assert.equal(slider.disabled, true);
     assert.equal(slider.value, "0.5");
     mixer.tick(40);
-    assert.deepEqual(mixer.socket().sent.filter(m => m.address).map(m => m.address), [
-      "/Input_Channels/2/Aux_Send/2/send_pan/?", "/Input_Channels/65/Aux_Send/2/send_pan/?",
+    assert.deepEqual(mixer.queries(), [
+      "get 2/2/pan", "get 65/2/pan",
     ]);
     mixer.level(2, 2, 0); // A late level update must not unlock a pan control.
     assert.equal(slider.disabled, true);
-    const pan = (channel, aux, value) => mixer.message({ address: `/Input_Channels/${channel}/Aux_Send/${aux}/send_pan`, args: [value] });
+    const pan = mixer.pan;
     pan(2, 4, 1);
     assert.equal(slider.disabled, true);
-    pan(2, 2, 0.5);
+    pan(2, 2, 0);
     assert.equal(slider.disabled, false);
     assert.equal(slider.attributes["aria-valuetext"], "Centre");
-    pan(2, 2, 0);
+    pan(2, 2, -1);
     assert.equal(slider.attributes["aria-valuetext"], "100 percent left");
     slider.value = "1"; slider.dispatchEvent({ type: "input" }); mixer.tick(40);
-    assert.deepEqual(mixer.socket().sent.at(-1), { address: "/Input_Channels/2/Aux_Send/2/send_pan", args: [1] });
+    assert.deepEqual(mixer.socket().sent.at(-1), { set: { channel: 2, mix: 2, parameter: "pan", value: 1 } });
     assert.equal(slider.attributes["aria-valuetext"], "100 percent right");
     assert.equal(mixer.controls.get("setAllLevelsOff").disabled, true);
     slider.value = "0.25"; slider.dispatchEvent({ type: "input" });
@@ -403,30 +412,30 @@ for (const [name, source] of [["source", mixerSource], ["production", fs.readFil
     toggle.dispatchEvent({ type: "click" }); mixer.tick(40);
     assert.equal(toggle.attributes["aria-pressed"], "false");
     assert.equal(slider.disabled, true);
-    assert.ok(mixer.socket().sent.filter(m => m.address).every(m => m.address.endsWith("/send_level/?")));
+    assert.ok(mixer.queries().every(query => query.endsWith("/level")));
     pan(2, 2, 1);
     assert.equal(slider.disabled, true);
     mixer.level(2, 2, 0);
     assert.equal(slider.disabled, false);
     slider.value = "1"; slider.dispatchEvent({ type: "input" }); mixer.tick(40);
-    assert.deepEqual(mixer.writes().at(-1), { address: "/Input_Channels/2/Aux_Send/2/send_level", args: [10] });
+    assert.deepEqual(mixer.writes().at(-1), { set: { channel: 2, mix: 2, parameter: "level", value: 10 } });
   });
 
   test(name + " pan clears stale writes on AUX changes and disconnects", () => {
     const mixer = createMixer(source);
     mixer.controls.get("panMode").dispatchEvent({ type: "click" });
-    mixer.message({ address: "/Input_Channels/2/Aux_Send/2/send_pan", args: [0.5] });
+    mixer.pan(2, 2, 0);
     const slider = mixer.slider(2);
     slider.value = "0"; slider.dispatchEvent({ type: "input" });
     const aux = mixer.controls.get("aux"); aux.value = "4"; aux.dispatchEvent({ type: "change" });
     mixer.tick(40);
     assert.equal(slider.disabled, true);
-    assert.equal(mixer.socket().sent.filter(m => m.address?.endsWith("/send_pan")).length, 0);
-    mixer.message({ address: "/Input_Channels/2/Aux_Send/4/send_pan", args: [0.75] });
+    assert.equal(mixer.sends().filter(m => m.set.parameter === "pan").length, 0);
+    mixer.pan(2, 4, 0.5);
     slider.value = "1"; slider.dispatchEvent({ type: "input" });
     mixer.socket().close(); mixer.tick(40);
     assert.equal(slider.disabled, true);
-    assert.equal(mixer.socket().sent.filter(m => m.address?.endsWith("/send_pan")).length, 0);
+    assert.equal(mixer.sends().filter(m => m.set.parameter === "pan").length, 0);
   });
 
   function faderPointer(mixer, id = 2) {
@@ -456,7 +465,7 @@ for (const [name, source] of [["source", mixerSource], ["production", fs.readFil
     assert.equal(mixer.writes().length, 0);
     pointer("pointerup", 150);
     assert.equal(mixer.writes().length, 1);
-    assert.ok(Math.abs(mixer.writes()[0].args[0] - mixer.run(`sliderToDb(${initial + 0.25})`)) < 1e-8);
+    assert.ok(Math.abs(mixer.writes()[0].set.value - mixer.run(`sliderToDb(${initial + 0.25})`)) < 1e-8);
     pointer("pointermove", 180);
     mixer.tick(100);
     assert.equal(mixer.writes().length, 1, "a released drag cannot keep writing");
@@ -472,9 +481,9 @@ for (const [name, source] of [["source", mixerSource], ["production", fs.readFil
     pointer("pointerdown", 100, 1, 2); pointer("pointermove", 500); pointer("pointerup", 500);
     assert.equal(mixer.slider(2).value, initial);
     pointer("pointerdown", 100); pointer("pointerup", 500);
-    assert.equal(mixer.writes().at(-1).args[0], 10);
+    assert.equal(mixer.writes().at(-1).set.value, 10);
     pointer("pointerdown", 100); pointer("pointerup", -500);
-    assert.equal(mixer.writes().at(-1).args[0], -150);
+    assert.equal(mixer.writes().at(-1).set.value, -150);
   });
 
   for (const reason of ["pointercancel", "lostpointercapture", "aux", "pan", "reload", "disconnect", "layout"]) {
@@ -488,9 +497,9 @@ for (const [name, source] of [["source", mixerSource], ["production", fs.readFil
         mixer.level(2, 4, -12);
       } else if (reason === "pan") {
         mixer.controls.get("panMode").dispatchEvent({ type: "click" });
-        mixer.message({ address: "/Input_Channels/2/Aux_Send/2/send_pan", args: [0.5] });
+        mixer.pan(2, 2, 0);
       } else if (reason === "reload") {
-        mixer.message({ address: "/MixReload", args: [] }); mixer.level(2, 2, -12);
+        mixer.message({ mixReload: true }); mixer.level(2, 2, -12);
       } else if (reason === "disconnect") mixer.socket().close();
       else if (reason === "layout") mixer.run("setEditingLayout(true); setEditingLayout(false)");
       else pointer(reason, 150);
@@ -498,7 +507,7 @@ for (const [name, source] of [["source", mixerSource], ["production", fs.readFil
       pointer("pointermove", 190); pointer("pointerup", 190);
       mixer.tick(100);
       assert.equal(mixer.slider(2).value, value, "a cancelled gesture must not resume after reloading");
-      assert.equal(mixer.socket().sent.filter(m => /\/send_(level|pan)$/.test(m.address || "")).length, 0);
+      assert.equal(mixer.sends().length, 0);
     });
   }
 }
@@ -507,15 +516,15 @@ test("Safari: queries pause while the page is hidden and resume when it is shown
   const mixer = createMixer();
   mixer.run('document.visibilityState = "hidden"');
   mixer.socket().sent.length = 0;
-  mixer.message({ address: "/MixReload", args: [] });
+  mixer.message({ mixReload: true });
   mixer.tick(5000);
   // A frozen background page sends nothing and does not give up on the socket.
-  assert.equal(mixer.socket().sent.filter(message => /\/\?$/.test(message.address || "")).length, 0);
+  assert.equal(mixer.queries().length, 0);
   assert.equal(mixer.socket().readyState, 1);
   mixer.run('document.visibilityState = "visible"; document.dispatchEvent({ type: "visibilitychange" })');
   mixer.tick(30);
-  const queried = mixer.socket().sent.filter(message => /\/\?$/.test(message.address || "")).map(message => message.address);
-  assert.deepEqual(queried.sort(), ["/Input_Channels/2/Aux_Send/2/send_level/?", "/Input_Channels/65/Aux_Send/2/send_level/?"]);
+  const queried = mixer.queries();
+  assert.deepEqual(queried.sort(), ["get 2/2/level", "get 65/2/level"]);
   mixer.level(2, 2, -20); mixer.level(65, 2, 0);
   assert.equal(mixer.slider(2).disabled, false);
   assert.equal(mixer.slider(65).disabled, false);
@@ -578,5 +587,5 @@ test("showing the page asks only for missing levels and keeps loaded faders usab
   mixer.socket().sent.length = 0;
   mixer.run('document.dispatchEvent({ type: "visibilitychange" })');
   assert.equal(mixer.slider(2).disabled, false);
-  assert.deepEqual(mixer.socket().sent.map(message => message.address), ["/Input_Channels/65/Aux_Send/2/send_level/?"]);
+  assert.deepEqual(mixer.socket().sent.map(describe), ["get 65/2/level"]);
 });

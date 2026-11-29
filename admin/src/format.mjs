@@ -28,17 +28,17 @@ export function rgb(colour) {
   return parts.length === 3 && parts.every(part => Number.isFinite(part) && part >= 0 && part <= 255)
     ? "rgb(" + parts.map(Math.round).join(", ") + ")" : "rgb(100, 116, 139)";
 }
-// Desk levels are in dB and pan is 0..1; convert streamed values like the server does.
+// Streamed levels are in dB and pans -1..1; convert levels to fader positions like the server does.
 export function parseLiveUpdate(message) {
-  if (!message || typeof message.address !== "string" || !Array.isArray(message.args)) return null;
-  const match = /^\/Input_Channels\/(\d+)\/Aux_Send\/(\d+)\/send_(level|pan)$/.exec(message.address);
-  const value = message.args[0];
-  if (!match || !Number.isFinite(value)) return null;
+  const send = message?.send;
+  if (!send || typeof send !== "object" || !Number.isInteger(send.channel) || !Number.isInteger(send.mix)) return null;
+  const { parameter, value } = send;
+  if ((parameter !== "level" && parameter !== "pan") || !Number.isFinite(value)) return null;
   return {
-    channel: Number(match[1]), aux: Number(match[2]), field: match[3],
-    value: match[3] === "level"
+    channel: send.channel, aux: send.mix, field: parameter,
+    value: parameter === "level"
       ? (value <= -150 ? 0 : Math.max(0, Math.min(1, Math.pow(100, (value + 90) / 100) / 100)))
-      : Math.max(-1, Math.min(1, value * 2 - 1)),
+      : Math.max(-1, Math.min(1, value)),
   };
 }
 // Merge a run of changes to the same control into one line, newest first.

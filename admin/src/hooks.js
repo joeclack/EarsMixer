@@ -60,11 +60,11 @@ export function useLiveLevels(mixLevels, enabled, onReload) {
     if (!enabled) return undefined;
     let socket = null, timer = null, closed = false;
     const connect = () => {
-      socket = new WebSocket((window.location.protocol === "https:" ? "wss://" : "ws://") + window.location.host + "/?role=observer");
+      socket = new WebSocket((window.location.protocol === "https:" ? "wss://" : "ws://") + window.location.host + "/?role=observer&protocol=2");
       socket.onmessage = event => {
         let message;
         try { message = JSON.parse(event.data); } catch { return; }
-        if (message?.address === "/MixReload") { reload.current?.(); return; }
+        if (message?.mixReload) { reload.current?.(); return; }
         const update = parseLiveUpdate(message);
         if (!update) return;
         const key = update.aux + ":" + update.channel + ":" + update.field;

@@ -33,8 +33,8 @@ async function waitFor(check, description, timeout = 10000) {
   }
   throw new Error(`Timed out waiting for ${description}`);
 }
-async function connect(url) {
-  const socket = new WebSocket(url);
+async function connect(url, version = 2) {
+  const socket = new WebSocket(version ? url + (url.includes("?") ? "&" : "/?") + "protocol=" + version : url);
   const messages = [];
   socket.on("message", data => messages.push(JSON.parse(data.toString())));
   await once(socket, "open");
@@ -96,6 +96,13 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     assert.equal((await (await fetch(base + "/config")).json()).desk.ip, "127.0.0.1");
     const first = await connect(publicBase.replace("http:", "ws:")); clients.push(first);
     const second = await connect(base.replace("http:", "ws:")); clients.push(second);
+    // An app from before 2.0 is told to update and is not admitted.
+    const legacy = await connect(base.replace("http:", "ws:"), 0); clients.push(legacy);
+    assert.deepEqual(legacy.config.channels, []);
+    assert.match(legacy.config.aux[0].label, /Update the EarsMixer app/);
+    legacy.socket.send(JSON.stringify({ address: "/Input_Channels/20/Aux_Send/8/send_level", args: [-40] }));
+    assert.equal(first.config.desk.type, "digico");
+    assert.deepEqual(first.config.desk.capabilities, { pan: true, mute: true });
     const localStatus = await fetch(base + "/api/local/status");
     // The development demo is not the packaged demo mode, so demo is false.
     assert.deepEqual(await localStatus.json(), { desk: { connected: true, address: "127.0.0.1" }, devices: 2, demo: false });
@@ -104,15 +111,21 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     assert.equal(first.config.channels.length, 20);
     assert.equal(first.config.aux.length, 8);
     assert(first.config.aux.some(aux => aux.stereo));
+    // The desk's address for channel 20's send to AUX 8; clients use channel and mix numbers.
     const level = "/Input_Channels/20/Aux_Send/8/send_level";
-    const pan = "/Input_Channels/20/Aux_Send/8/send_pan";
-    first.socket.send(JSON.stringify({ address: level + "/?", args: [] }));
-    const initial = await waitFor(() => first.messages.find(message => message.address === level), "send level query");
-    assert.equal(initial.args[0], -12);
-    first.socket.send(JSON.stringify({ address: pan + "/?", args: [] }));
-    assert.equal((await waitFor(() => first.messages.find(message => message.address === pan), "pan query")).args[0], 0.5);
-    first.socket.send(JSON.stringify({ address: level, args: [-6] }));
-    await waitFor(() => second.messages.find(message => message.address === level && message.args[0] === -6), "second client update");
+    const get = (client, parameter = "level") => client.socket.send(JSON.stringify({ get: { channel: 20, mix: 8, parameter } }));
+    const set = (client, value, parameter = "level") => client.socket.send(JSON.stringify({ set: { channel: 20, mix: 8, parameter, value } }));
+    const sent = (client, parameter = "level", value, from = 0) => client.messages.slice(from).find(message => message.send?.channel === 20 &&
+      message.send.mix === 8 && message.send.parameter === parameter && (value === undefined || message.send.value === value));
+    get(first);
+    const initial = await waitFor(() => sent(first), "send level query");
+    assert.equal(initial.send.value, -12);
+    get(first, "pan");
+    assert.equal((await waitFor(() => sent(first, "pan"), "pan query")).send.value, 0, "the desk's centre pan is 0");
+    get(first, "on");
+    assert.equal((await waitFor(() => sent(first, "on"), "mute query")).send.value, true);
+    set(first, -6);
+    await waitFor(() => sent(second, "level", -6), "second client update");
     // Query the mock directly: this proves the write reached UDP, not just the server cache.
     probe = new osc.UDPPort({ localAddress: "127.0.0.1", localPort: 0 });
     probe.open(); await once(probe, "ready");
@@ -192,11 +205,11 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
 
     // A write must reach another client on AUX 8 without reaching a client on AUX 1.
     const secondMessageCount = second.messages.length;
-    first.socket.send(JSON.stringify({ address: level, args: [-5] }));
-    await waitFor(() => third.messages.find(message => message.address === level && message.args[0] === -5), "same-AUX update");
-    await waitFor(() => observer.messages.find(message => message.address === level && message.args[0] === -5), "live admin observer update");
+    set(first, -5);
+    await waitFor(() => sent(third, "level", -5), "same-AUX update");
+    await waitFor(() => sent(observer, "level", -5), "live admin observer update");
     await new Promise(resolve => setTimeout(resolve, 100));
-    assert(!second.messages.slice(secondMessageCount).some(message => message.address === level && message.args[0] === -5),
+    assert(!second.messages.slice(secondMessageCount).some(message => message.send?.parameter === "level" && message.send.value === -5),
       "clients viewing another AUX must not receive this send update");
     second.socket.close();
     dashboard = await waitFor(async () => {
@@ -302,8 +315,8 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     const reconnected = await connect(base.replace("http:", "ws:")); clients.push(reconnected);
     assert.equal(reconnected.config.channels.length, 20);
     reconnected.socket.send(JSON.stringify({ selectedAux: 8 }));
-    reconnected.socket.send(JSON.stringify({ address: level + "/?", args: [] }));
-    assert.equal((await waitFor(() => reconnected.messages.find(message => message.address === level), "restored desk value")).args[0], -5);
+    get(reconnected);
+    assert.equal((await waitFor(() => sent(reconnected), "restored desk value")).send.value, -5);
 
     const setMockLevel = async value => {
       probe.send({ address: level, args: [value] }, "127.0.0.1", deskPort);
@@ -316,9 +329,9 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     await setMockLevel(-9);
     const beforeSnapshot = reconnected.messages.length;
     probe.send({ address: "/Snapshots/Current_Snapshot", args: [2] }, "127.0.0.1", oscPort);
-    await waitFor(() => reconnected.messages.slice(beforeSnapshot).find(message => message.address === "/MixReload"), "snapshot mix invalidation");
-    reconnected.socket.send(JSON.stringify({ address: level + "/?", args: [] }));
-    assert.equal((await waitFor(() => reconnected.messages.slice(beforeSnapshot).find(message => message.address === level), "fresh snapshot value")).args[0], -9);
+    await waitFor(() => reconnected.messages.slice(beforeSnapshot).find(message => message.mixReload === true), "snapshot mix invalidation");
+    get(reconnected);
+    assert.equal((await waitFor(() => sent(reconnected, "level", undefined, beforeSnapshot), "fresh snapshot value")).send.value, -9);
 
     // A native session reload closes old clients, re-discovers metadata and clears
     // sends so the next connection receives the desk's newly changed value.
@@ -331,8 +344,8 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     const afterSession = await connect(base.replace("http:", "ws:")); clients.push(afterSession);
     assert.equal(afterSession.config.channels.length, 20);
     assert.equal(afterSession.config.aux.length, 8);
-    afterSession.socket.send(JSON.stringify({ address: level + "/?", args: [] }));
-    assert.equal((await waitFor(() => afterSession.messages.find(message => message.address === level), "fresh session value")).args[0], -8);
+    get(afterSession);
+    assert.equal((await waitFor(() => sent(afterSession), "fresh session value")).send.value, -8);
 
     // Custom URLs change only advertised links and QR codes, preserving the listener and desk settings.
     const globalPath = path.join(directory, "global.json");

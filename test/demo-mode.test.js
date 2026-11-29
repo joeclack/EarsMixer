@@ -95,7 +95,7 @@ test("the packaged launcher runs a full mixer against the demo desk", { timeout:
     assert.equal(status.demo, true);
     assert.equal(status.desk.address, "127.0.0.1");
 
-    const socket = new WebSocket(`ws://127.0.0.1:${webPort}/`);
+    const socket = new WebSocket(`ws://127.0.0.1:${webPort}/?protocol=2`);
     const messages = [];
     socket.on("message", data => messages.push(JSON.parse(data)));
     await once(socket, "open");

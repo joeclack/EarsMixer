@@ -4,7 +4,7 @@ const channelsDiv = document.getElementById("channels");
 const auxSelect = document.getElementById("aux");
 const panModeButton = document.getElementById("panMode");
 let panMode = false;
-const sendParameter = () => panMode ? "send_pan" : "send_level";
+const sendParameter = () => panMode ? "pan" : "level";
 const setAllLevelsOffButton = document.getElementById("setAllLevelsOff");
 const editLayoutButton = document.getElementById("editLayout");
 const layoutHint = document.getElementById("layoutHint");
@@ -82,7 +82,7 @@ function setConnectionStatus(connected) {
   updateMixStatus();
 }
 
-// Native DiGiCo sends are expressed in dB; retain v2's fader curve.
+// Send levels are in dB; retain v2's fader curve.
 function sliderToDb(value) {
   if (!Number.isFinite(value) || value <= 0) return -150;
   return Math.max(-150, Math.min(10, Math.log10(Math.min(1, value) * 100) * 50 - 90));
@@ -93,10 +93,19 @@ function dbToSlider(db) {
   return Math.max(0, Math.min(1, Math.pow(100, (db + 90) / 100) / 100));
 }
 
-function sendOSC(address, args = []) {
+function sendMessage(message) {
   if (!ws || ws.readyState !== WebSocket.OPEN) return false;
-  ws.send(JSON.stringify({ address, args }));
+  ws.send(JSON.stringify(message));
   return true;
+}
+
+// The server's sends use dB for levels and -1..1 for pan; pan sliders run 0..1.
+function setSend(channel, aux, parameter, value) {
+  return sendMessage({ set: { channel: Number(channel), mix: Number(aux), parameter, value: parameter === "pan" ? value * 2 - 1 : value } });
+}
+
+function getSend(channel, aux, parameter) {
+  return sendMessage({ get: { channel: Number(channel), mix: Number(aux), parameter } });
 }
 
 function updateMixStatus() {
@@ -150,7 +159,7 @@ setAllLevelsOffButton.addEventListener("click", () => {
   if (aux !== auxSelect.value || !canSetAllLevelsOff()) return;
   clearPendingWrites();
   for (const { slider } of channelElements.values()) {
-    if (sendOSC("/Input_Channels/" + slider.dataset.channel + "/Aux_Send/" + aux + "/send_level", [-150])) {
+    if (setSend(slider.dataset.channel, aux, "level", -150)) {
       if (!panMode) updateLevel(slider, 0, -150);
     }
   }
@@ -168,7 +177,7 @@ function flushSlider(slider) {
   clearTimeout(pending.timer);
   pendingWrites.delete(slider.dataset.channel);
   if (editingLayout || slider.dataset.ready !== "true" || pending.aux !== auxSelect.value || pending.parameter !== sendParameter()) return;
-  sendOSC("/Input_Channels/" + slider.dataset.channel + "/Aux_Send/" + pending.aux + "/" + pending.parameter, [pending.parameter === "send_pan" ? pending.value : sliderToDb(pending.value)]);
+  setSend(slider.dataset.channel, pending.aux, pending.parameter, pending.parameter === "pan" ? pending.value : sliderToDb(pending.value));
 }
 
 function sliderChange() {
@@ -274,7 +283,7 @@ function requestValues({ preserveValues = false } = {}) {
       if (!pageVisible()) return;
       if (index < missing.length) {
         const slider = missing[index++].slider;
-        if (slider.dataset.ready !== "true") sendOSC("/Input_Channels/" + slider.dataset.channel + "/Aux_Send/" + aux + "/" + sendParameter() + "/?");
+        if (slider.dataset.ready !== "true") getSend(slider.dataset.channel, aux, sendParameter());
         queryTimer = setTimeout(queryNext, 12);
       } else if (attempt < 2 && Array.from(channelElements.values()).some(({ slider }) => slider.dataset.ready !== "true")) {
         queryTimer = setTimeout(() => queryMissing(attempt + 1), 1000);
@@ -308,35 +317,34 @@ function onMessage(event) {
     buildAux(Array.isArray(json.config.aux) ? json.config.aux : []);
     return;
   }
-  if (typeof json.address !== "string" || !Array.isArray(json.args)) return;
-  if (json.address === "/MixReload") { requestValues({ preserveValues: true }); return; }
-  const levelMatch = json.address.match(/^\/Input_Channels\/(\d+)\/Aux_Send\/(\d+)\/send_(level|pan)$/);
-  if (levelMatch) {
-    if (levelMatch[2] !== auxSelect.value || "send_" + levelMatch[3] !== sendParameter()) return;
-    const controls = channelElements.get(levelMatch[1]);
-    const db = json.args[0];
-    if (!controls || typeof db !== "number" || !Number.isFinite(db)) return;
+  if (json.mixReload) { requestValues({ preserveValues: true }); return; }
+  const send = json.send;
+  if (send && typeof send === "object") {
+    if (String(send.mix) !== auxSelect.value || send.parameter !== sendParameter()) return;
+    const controls = channelElements.get(String(send.channel));
+    const value = send.value;
+    if (!controls || typeof value !== "number" || !Number.isFinite(value)) return;
     controls.slider.dataset.ready = "true";
     levelResponses++;
-    updateLevel(controls.slider, panMode ? db : dbToSlider(db), db);
+    updateLevel(controls.slider, panMode ? (value + 1) / 2 : dbToSlider(value), value);
     setFaderDisabled(controls, editingLayout || !ws || ws.readyState !== WebSocket.OPEN);
     updateMixStatus();
     return;
   }
-  const channelMatch = json.address.match(/^\/Input_Channels\/(\d+)\/Channel_Input\/name$/);
-  if (channelMatch) {
-    const controls = channelElements.get(channelMatch[1]);
+  if (json.channelName && typeof json.channelName === "object") {
+    const controls = channelElements.get(String(json.channelName.channel));
     if (controls) {
-      const name = String(json.args[0] || "Channel " + channelMatch[1]);
+      const name = String(json.channelName.name || "Channel " + json.channelName.channel);
       controls.name.textContent = name;
       controls.name.title = name;
       controls.slider.setAttribute("aria-label", name + (panMode ? " send pan" : " send level"));
       controls.handle.setAttribute("aria-label", "Move " + name);
     }
+    return;
   }
-  const auxMatch = json.address.match(/^\/Aux_Outputs\/(\d+)\/Buss_Trim\/name$/);
-  if (auxMatch) {
-    for (const option of auxSelect.options) if (option.value === auxMatch[1]) option.textContent = String(json.args[0] || "AUX " + auxMatch[1]);
+  if (json.mixName && typeof json.mixName === "object") {
+    const mix = String(json.mixName.mix);
+    for (const option of auxSelect.options) if (option.value === mix) option.textContent = String(json.mixName.name || "AUX " + mix);
   }
 }
 
@@ -547,7 +555,7 @@ document.getElementById("pinForm").addEventListener("submit", async event => {
 function startWebsocket() {
   clearTimeout(reconnectTimer);
   clearTimeout(connectionTimer);
-  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host);
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/?protocol=2");
   const socket = ws;
   socket.onopen = () => { if (ws === socket) { clearTimeout(connectionTimer); setConnectionStatus(true); sendClientAuth(socket); sendDeviceNickname(socket); } };
   socket.onmessage = event => { if (ws === socket) onMessage(event); };
@@ -583,7 +591,7 @@ function resumeMixer() {
   // Ask only for the levels still missing; faders that have loaded stay usable.
   const aux = auxSelect.value;
   for (const { slider } of channelElements.values()) {
-    if (slider.dataset.ready !== "true") sendOSC("/Input_Channels/" + slider.dataset.channel + "/Aux_Send/" + aux + "/" + sendParameter() + "/?");
+    if (slider.dataset.ready !== "true") getSend(slider.dataset.channel, aux, sendParameter());
   }
   clearTimeout(resumeCheck);
   resumeCheck = setTimeout(() => {

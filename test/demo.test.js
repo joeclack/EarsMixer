@@ -290,7 +290,13 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
       body: new URLSearchParams({ server_port: String(webPort), osc_port: String(oscPort),
         desk_ip: "127.0.0.1", desk_port: String(deskPort), ...overrides }),
     });
-    for (const invalid of [{ server_port: "-1" }, { osc_port: "70000" }, { desk_port: "0" }, { osc_port: "" }, { desk_ip: " " }, { server_name: "x".repeat(64) }]) {
+    // Settings from before 2.0 have no desk type and are a DiGiCo desk. The picker offers real desks only.
+    assert.equal((await (await fetch(base + "/config")).json()).desk.type, "digico");
+    const desks = await (await fetch(base + "/api/admin/desks")).json();
+    assert(desks.some(desk => desk.id === "digico" && desk.mixesLabel === "AUX mixes" && desk.fields.receivePort));
+    assert(!desks.some(desk => desk.id === "demo"), "the demo desk is only for demo mode");
+    for (const invalid of [{ server_port: "-1" }, { osc_port: "70000" }, { desk_port: "0" }, { osc_port: "" }, { desk_ip: " " }, { server_name: "x".repeat(64) },
+      { desk_type: "unknown" }, { desk_type: "demo" }]) {
       assert.equal((await saveSettings(invalid)).status, 400, JSON.stringify(invalid));
       assert.equal(await fs.readFile(path.join(directory, "global.json"), "utf8"), publicConfig,
         "invalid settings must not overwrite working saved configuration");
@@ -310,6 +316,7 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     assert.equal((await saveSettings({ desk_ip: "127.0.0.1", server_name: "  Monitor   World " })).status, 200);
     assert.equal((await (await fetch(base + "/api/connection")).json()).name, "Monitor World");
     assert.equal((await saveSettings({ desk_ip: "127.0.0.1" })).status, 200, "a save without the field keeps the name");
+    assert.equal(JSON.parse(await fs.readFile(path.join(directory, "global.json"), "utf8")).desk.type, "digico", "saving records the desk type");
     assert.equal((await (await fetch(base + "/api/connection")).json()).name, "Monitor World");
     await waitFor(async () => (await status()).loaded, "discovery after same-port OSC restart");
     const reconnected = await connect(base.replace("http:", "ws:")); clients.push(reconnected);
@@ -369,7 +376,7 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     const savedWithCustomUrl = JSON.parse(await fs.readFile(globalPath, "utf8"));
     assert.equal(savedWithCustomUrl.server.publicUrl, "http://ears.glow.uk");
     assert.equal(savedWithCustomUrl.server.port, webPort);
-    assert.deepEqual(savedWithCustomUrl.desk, { ip: "127.0.0.1", port: deskPort });
+    assert.deepEqual(savedWithCustomUrl.desk, { type: "digico", ip: "127.0.0.1", port: deskPort });
 
     const exited = once(child, "exit");
     child.send({ type: "stop" });

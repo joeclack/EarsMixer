@@ -6,6 +6,7 @@
 - The server now runs the desk through a driver, so other desks can be added. DiGiCo is the first and works as before.
 - **Apps from before 2.0 can't connect.** The app and browser mixer use a new connection protocol that works with any desk. Older apps show "Update the EarsMixer app" instead of the mixer.
 - Demo mode runs the demo desk inside the server instead of over local network ports.
+- **Desk settings** has a desk picker. It shows only the connection settings that desk needs, with where to turn on remote control, and calls the mixes what the desk calls them. Existing settings are a DiGiCo desk.
 - **Presets are removed** from the desk settings. Use templates for saved layouts. An existing `presets.json` is left where it is but ignored.
 
 ## 1.22.2 — 2026-11-28

@@ -34,9 +34,9 @@ function StatusCell({ label, value, tone }) {
 
 function App() {
   const page = useHashPage(Object.keys(pages), "overview");
-  const [selectedAux, setSelectedAux] = useState(() => Number(sessionStorage.getItem("adminSelectedAux")) || null);
-  const selectAux = aux => { sessionStorage.setItem("adminSelectedAux", String(aux)); setSelectedAux(aux); };
-  const status = usePolled(() => "/api/admin/status" + (page === "live-mix" && selectedAux ? "?aux=" + selectedAux : ""), 2000, [page, selectedAux]);
+  const [selectedMix, setSelectedMix] = useState(() => Number(sessionStorage.getItem("adminSelectedMix")) || null);
+  const selectMix = mix => { sessionStorage.setItem("adminSelectedMix", String(mix)); setSelectedMix(mix); };
+  const status = usePolled(() => "/api/admin/status" + (page === "live-mix" && selectedMix ? "?mix=" + selectedMix : ""), 2000, [page, selectedMix]);
   const access = usePolled("/api/admin/access", 5000);
   const data = status.data;
   let host = "";
@@ -62,7 +62,7 @@ function App() {
     <div className="content">
       <div className="status-strip" role="status" aria-label="System status">
         <StatusCell label="Desk" value={!data ? "…" : data.loaded ? "Connected" : "Waiting for desk"} tone={!data ? null : data.loaded ? "ok" : "warn"} />
-        <StatusCell label="Snapshot" value={data?.snapshot || "—"} />
+        <StatusCell label="Scene" value={data?.scene || "—"} />
         <StatusCell label="Devices" value={data ? data.connections + " connected" : "…"} />
         <StatusCell label="Access" value={!access.data ? "…" : access.data.enabled ? "PIN required" : "Open"} tone={access.data?.enabled ? "accent" : null} />
         <StatusCell label="Server" value={host || "…"} />
@@ -73,7 +73,7 @@ function App() {
         {data ? <Requests requests={data.requests} reload={status.reload} /> : null}
         {!data ? <p className="empty">{status.error || "Loading…"}</p>
           : page === "overview" ? <Overview status={data} access={access.data} reload={status.reload} />
-          : page === "live-mix" ? <LiveMix status={data} selectedAux={selectedAux} onSelect={selectAux} reload={status.reload} />
+          : page === "live-mix" ? <LiveMix status={data} selectedMix={selectedMix} onSelect={selectMix} reload={status.reload} />
           : page === "clients" ? <Clients status={data} access={access.data} reloadAccess={access.reload} />
           : page === "templates" ? <Templates status={data} />
           : page === "desk-settings" ? <DeskSettings status={data} reload={status.reload} />

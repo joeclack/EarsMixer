@@ -9,7 +9,7 @@ test("levels, pan and streamed desk values are shown the way the dashboard expec
   assert.deepEqual([levelText(0), levelText(0.624), levelText(1.4), levelText(null)], ["off", "62", "100", "—"]);
   assert.deepEqual([panText(0), panText(-0.12), panText(0.3), panText(undefined)], ["C", "L12", "R30", ""]);
   const send = (parameter, value) => ({ send: { channel: 3, mix: 2, parameter, value } });
-  assert.deepEqual(parseLiveUpdate(send("level", -150)), { channel: 3, aux: 2, field: "level", value: 0 });
+  assert.deepEqual(parseLiveUpdate(send("level", -150)), { channel: 3, mix: 2, field: "level", value: 0 });
   assert.equal(parseLiveUpdate(send("pan", 0)).value, 0);
   assert.equal(parseLiveUpdate(send("pan", -0.5)).value, -0.5);
   assert.equal(parseLiveUpdate(send("level", 10)).value, 1);
@@ -21,11 +21,11 @@ test("levels, pan and streamed desk values are shown the way the dashboard expec
 
 test("a run of changes to one control becomes one log line, newest first", async () => {
   const { coalesceLog, changeText } = await load("format.mjs");
-  const entry = (at, channel, value, previousValue) => ({ client: 1, at, type: "level", aux: 1, channel, channelLabel: "Ch" + channel, value, previousValue });
-  const log = coalesceLog([entry(1, 1, 0.5, 0.4), entry(2, 1, 0.6, 0.5), entry(3, 2, 0.2, 0.2), { client: 1, at: 4, type: "aux", aux: 2, auxLabel: "Bass" }]);
+  const entry = (at, channel, value, previousValue) => ({ client: 1, at, type: "level", mix: 1, channel, channelLabel: "Ch" + channel, value, previousValue });
+  const log = coalesceLog([entry(1, 1, 0.5, 0.4), entry(2, 1, 0.6, 0.5), entry(3, 2, 0.2, 0.2), { client: 1, at: 4, type: "mix", mix: 2, mixLabel: "Bass" }]);
   assert.deepEqual(log.map(changeText), ["Opened Bass", "Ch2 20", "Ch1 40 → 60"]);
   assert.equal(log[2].at, 2);
-  assert.equal(changeText({ type: "aux", aux: null, auxLabel: null }), "Chose No AUX");
+  assert.equal(changeText({ type: "mix", mix: null, mixLabel: null }), "Chose no mix");
 });
 
 test("the template channel list keeps groups together and reorders within them", async () => {

@@ -101,7 +101,7 @@ test("the packaged launcher runs a full mixer against the demo desk", { timeout:
     await once(socket, "open");
     const { config } = await waitFor(async () => messages.find(message => message.config), "the mix config");
     assert.equal(config.channels.length, 20);
-    assert.equal(config.aux.length, 8);
+    assert.equal(config.mixes.length, 8);
     socket.close();
 
     // Real settings were not modified.

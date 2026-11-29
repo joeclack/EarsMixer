@@ -35,8 +35,8 @@ export function Button({ kind = "plain", children, ...props }) {
 export function Tag({ tone = "muted", children }) {
   return <span className={"tag tag-" + tone}>{children}</span>;
 }
-export function AuxLabel({ label, colour }) {
-  return <span className="aux-label"><span className="aux-swatch" style={{ background: rgb(colour) }}></span>{label}</span>;
+export function MixLabel({ label, colour }) {
+  return <span className="mix-label"><span className="mix-swatch" style={{ background: rgb(colour) }}></span>{label}</span>;
 }
 export function Message({ message }) {
   return <p className={"message" + (message?.error ? " message-error" : "")} role="status" aria-live="polite">{message?.text || ""}</p>;

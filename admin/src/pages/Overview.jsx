@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import { api } from "../api.js";
 import { useAction } from "../hooks.js";
 import { activity, ago, changeText, clientName } from "../format.mjs";
-import { AuxLabel, Button, Empty, Message, Panel, Table } from "../ui.jsx";
+import { MixLabel, Button, Empty, Message, Panel, Table } from "../ui.jsx";
 
 function ConnectPanel({ status, access, reload }) {
   const [editing, setEditing] = useState(false);
@@ -61,9 +61,9 @@ function Attention({ status, access }) {
 
 export function Overview({ status, access, reload }) {
   const log = activity(status, 200);
-  const rows = status.aux.map(aux => {
-    const people = status.clients.filter(client => client.aux === aux.channel);
-    return { aux, people, last: log.find(entry => entry.aux === aux.channel && entry.type !== "aux") };
+  const rows = status.mixes.map(mix => {
+    const people = status.clients.filter(client => client.mix === mix.mix);
+    return { mix, people, last: log.find(entry => entry.mix === mix.mix && entry.type !== "mix") };
   });
   const inUse = rows.filter(row => row.people.length).length;
   return <>
@@ -71,13 +71,13 @@ export function Overview({ status, access, reload }) {
       <ConnectPanel status={status} access={access} reload={reload} />
       <Attention status={status} access={access} />
     </div>
-    <Panel title="AUX mixes" meta={status.aux.length + " shown · " + inUse + " in use"} flush actions={<a className="panel-link" href="#live-mix">Open live mix</a>}>
-      {rows.length ? <Table minWidth={620} rowKey={row => row.aux.channel} rows={rows} columns={[
-        { title: "AUX mix", render: row => <AuxLabel label={row.aux.label} colour={row.aux.colour} /> },
+    <Panel title="Mixes" meta={status.mixes.length + " shown · " + inUse + " in use"} flush actions={<a className="panel-link" href="#live-mix">Open live mix</a>}>
+      {rows.length ? <Table minWidth={620} rowKey={row => row.mix.mix} rows={rows} columns={[
+        { title: "Mix", render: row => <MixLabel label={row.mix.label} colour={row.mix.colour} /> },
         { title: "On this mix", render: row => row.people.length ? row.people.map(clientName).join(", ") : <span className="muted">No one</span> },
         { title: "Last change", mono: true, render: row => row.last ? changeText(row.last) : <span className="muted">—</span> },
         { title: "When", mono: true, render: row => <span className="muted">{row.last ? ago(row.last.at) : "—"}</span> },
-      ]} /> : <Empty>{status.loaded ? "No AUX mixes are shown to musicians." : "Waiting for the desk…"}</Empty>}
+      ]} /> : <Empty>{status.loaded ? "No mixes are shown to musicians." : "Waiting for the desk…"}</Empty>}
     </Panel>
   </>;
 }

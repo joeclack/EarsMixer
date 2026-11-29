@@ -66,7 +66,7 @@
       <div class="mixer-header-controls">
         <div id="headerActions" class="header-actions" role="group" aria-label="Mixer controls">
           <button id="panMode" class="header-action fan-action fan-pan" type="button" aria-pressed="false" title="Pan mode"><svg class="app-icon" aria-hidden="true"><use href="vendor/lucide.svg#moveHorizontal"></use></svg><span>Pan</span></button>
-          <button id="setAllLevelsOff" class="header-action header-danger fan-action fan-off" type="button" disabled aria-label="Set all levels to off" title="Set every channel in this AUX mix to off (−∞ dB)"><strong aria-hidden="true">−∞</strong><span>All off</span></button>
+          <button id="setAllLevelsOff" class="header-action header-danger fan-action fan-off" type="button" disabled aria-label="Set all levels to off" title="Set every channel in this mix to off (−∞ dB)"><strong aria-hidden="true">−∞</strong><span>All off</span></button>
           <button id="editLayout" class="header-action fan-action fan-edit" type="button" aria-pressed="false" disabled><svg class="app-icon" aria-hidden="true"><use href="vendor/lucide.svg#pencil"></use></svg><span>Edit layout</span></button>
           <button id="editNickname" class="header-action fan-action fan-nickname" type="button" title="Nickname" aria-label="Set nickname"><svg class="app-icon" aria-hidden="true"><use href="vendor/lucide.svg#userRound"></use></svg><span id="nicknameLabel">Nickname</span></button>
           <div id="viewToggle" class="view-toggle" role="group" aria-label="Channel view">
@@ -74,7 +74,7 @@
             <button id="gridView" type="button" aria-label="Grid view" title="Grid view" aria-pressed="false"><svg class="app-icon" aria-hidden="true"><use href="vendor/lucide.svg#grid2x2"></use></svg></button>
           </div>
         </div>
-        <label class="mix-choice"><span>Your mix</span><select id="aux" aria-label="Your AUX mix" disabled></select></label>
+        <label class="mix-choice"><span>Your mix</span><select id="mixSelect" aria-label="Your mix" disabled></select></label>
       </div>
     </header>
     <!-- Phones keep the floating controls button; the header's buttons move into its fly-out. -->

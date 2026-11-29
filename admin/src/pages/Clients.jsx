@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { useAction } from "../hooks.js";
 import { activity, ago, changeText, clock } from "../format.mjs";
-import { AuxLabel, Button, Empty, Message, Panel, Table, Tag } from "../ui.jsx";
+import { MixLabel, Button, Empty, Message, Panel, Table, Tag } from "../ui.jsx";
 
 // What kind of client a device connected with, as it told the server. Older
 // apps and browsers do not say, so they show as unknown.
@@ -38,7 +38,7 @@ export function Clients({ status, access, reloadAccess }) {
   const sockets = status.clients;
   const rows = access.devices.map(device => ({ device, client: sockets.find(client => client.deviceId === device.id) }));
   for (const client of sockets) if (!client.deviceId) rows.push({ device: null, client });
-  const auxOf = client => status.aux.find(aux => aux.channel === client?.aux);
+  const mixOf = client => status.mixes.find(mix => mix.mix === client?.mix);
   const statusTag = row => row.client || row.device?.online ? <Tag tone="ok">Connected</Tag>
     : !access.enabled ? <Tag>Seen</Tag> : row.device.paired ? <Tag>Signed in</Tag> : <Tag tone="warn">Needs PIN</Tag>;
   const connected = rows.filter(row => row.client || row.device?.online).length;
@@ -67,7 +67,7 @@ export function Clients({ status, access, reloadAccess }) {
         { title: "Device", render: row => row.client?.username || row.device?.name || <span className="muted">Unnamed device</span> },
         { title: "Client", render: row => clientLabel(row.client?.client || row.device?.client) },
         { title: "Status", render: statusTag },
-        { title: "AUX mix", render: row => auxOf(row.client) ? <AuxLabel label={auxOf(row.client).label} colour={auxOf(row.client).colour} /> : <span className="muted">—</span> },
+        { title: "Mix", render: row => mixOf(row.client) ? <MixLabel label={mixOf(row.client).label} colour={mixOf(row.client).colour} /> : <span className="muted">—</span> },
         { title: "Address", mono: true, render: row => (row.client?.address || row.device?.lastAddress || "—").replace(/^::ffff:/, "") },
         { title: "Device ID", mono: true, render: row => row.device ? row.device.id.slice(0, 8) : <span className="muted">none</span> },
         { title: "Last seen", mono: true, render: row => row.client ? "now" : ago(row.device.lastSeen) },
@@ -82,7 +82,7 @@ export function Clients({ status, access, reloadAccess }) {
       {log.length ? <Table rows={log} columns={[
         { title: "Time", mono: true, render: entry => clock(entry.at) },
         { title: "Device", render: entry => entry.name },
-        { title: "AUX mix", render: entry => entry.auxLabel || "AUX " + entry.aux },
+        { title: "Mix", render: entry => entry.mixLabel || "Mix " + entry.mix },
         { title: "Change", mono: true, render: entry => changeText(entry) },
       ]} /> : <Empty>No changes yet.</Empty>}
     </Panel>

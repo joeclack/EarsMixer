@@ -35,7 +35,7 @@ export function parseLiveUpdate(message) {
   const { parameter, value } = send;
   if ((parameter !== "level" && parameter !== "pan") || !Number.isFinite(value)) return null;
   return {
-    channel: send.channel, aux: send.mix, field: parameter,
+    channel: send.channel, mix: send.mix, field: parameter,
     value: parameter === "level"
       ? (value <= -150 ? 0 : Math.max(0, Math.min(1, Math.pow(100, (value + 90) / 100) / 100)))
       : Math.max(-1, Math.min(1, value)),
@@ -46,8 +46,8 @@ export function coalesceLog(entries) {
   const result = [];
   for (const entry of entries) {
     const previous = result[result.length - 1];
-    if (previous && previous.client === entry.client && previous.type === entry.type && previous.aux === entry.aux &&
-      entry.type !== "request" && (entry.type === "aux" || previous.channel === entry.channel)) {
+    if (previous && previous.client === entry.client && previous.type === entry.type && previous.mix === entry.mix &&
+      entry.type !== "request" && (entry.type === "mix" || previous.channel === entry.channel)) {
       previous.at = entry.at; previous.to = entry.value;
       continue;
     }
@@ -56,7 +56,7 @@ export function coalesceLog(entries) {
   return result.reverse();
 }
 export function changeText(entry) {
-  if (entry.type === "aux") return entry.aux == null ? "Chose No AUX" : "Opened " + (entry.auxLabel || "AUX " + entry.aux);
+  if (entry.type === "mix") return entry.mix == null ? "Chose no mix" : "Opened " + (entry.mixLabel || "Mix " + entry.mix);
   if (entry.type === "request") return "Asked: " + entry.label + (entry.text ? " — " + entry.text : "");
   const name = entry.channelLabel || "Channel " + entry.channel;
   if (entry.type === "mute") return name + (entry.to ? " unmuted" : " muted");

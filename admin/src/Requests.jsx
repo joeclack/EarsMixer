@@ -23,7 +23,7 @@ export function Requests({ requests, reload }) {
         <div className="grow">
           {/* Messages are typed by the musician; older quick requests show their label. */}
           <div className="wrap">{item.kind ? <><span className="strong">{item.label}</span>{item.text ? <span> — {item.text}</span> : null}</> : <span className="strong">{item.text}</span>}</div>
-          <div className="muted small">{(item.name || "Unnamed device") + (item.auxLabel ? " · " + item.auxLabel : "") + " · " + ago(item.at, now)}</div>
+          <div className="muted small">{(item.name || "Unnamed device") + (item.mixLabel ? " · " + item.mixLabel : "") + " · " + ago(item.at, now)}</div>
         </div>
         {item.acknowledgedAt ? <span className="muted small">Seen</span>
           : <Button kind="primary" onClick={() => acknowledge(item.id)}>Got it</Button>}

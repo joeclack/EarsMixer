@@ -188,7 +188,7 @@ export function DeskSettings({ status, reload }) {
       await load(); await reload();
     }, "Settings saved. Devices are reconnecting.");
   };
-  const peopleOn = number => status.clients.filter(client => client.aux === number).map(clientName).join(", ");
+  const peopleOn = number => status.clients.filter(client => client.mix === number).map(clientName).join(", ");
   const shown = rows => rows.filter(row => row.enabled).length + " of " + rows.length + " shown";
   const selectionActions = key => <>
     <Button onClick={() => setAll(key, () => !form[key].every(row => row.enabled))}>{form[key].every(row => row.enabled) ? "Show none" : "Show all"}</Button>

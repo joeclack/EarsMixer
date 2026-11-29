@@ -80,7 +80,7 @@ function createMixer(source = mixerSource, storage = new Map()) {
   const document = {
     body: new Control(),
     getElementById(id) {
-      if (!controls.has(id)) controls.set(id, new Control(id === "aux" ? "select" : "div"));
+      if (!controls.has(id)) controls.set(id, new Control(id === "mixSelect" ? "select" : "div"));
       return controls.get(id);
     },
     createElement: tag => new Control(tag),
@@ -122,9 +122,9 @@ function createMixer(source = mixerSource, storage = new Map()) {
     now = target;
   }
   message({ config: {
-    snapshot: "Test cue",
+    scene: "Test cue",
     channels: [{ channel: 65, label: "Guitar", enabled: true, order: 2 }, { channel: 2, label: "Vocal", enabled: true, order: 1 }, { channel: 3, label: "Hidden", enabled: false }],
-    aux: [{ channel: 2, label: "Joe", enabled: true, colour: "#123456" }, { channel: 4, label: "Band", enabled: true, colour: "#ff0000" }, { channel: 1, label: "Hidden", enabled: false }],
+    mixes: [{ mix: 2, label: "Joe", enabled: true, colour: "#123456" }, { mix: 4, label: "Band", enabled: true, colour: "#ff0000" }, { mix: 1, label: "Hidden", enabled: false }],
   } });
   const send = (channel, aux, parameter, value) => message({ send: { channel, mix: aux, parameter, value } });
   const level = (channel, aux, db) => send(channel, aux, "level", db);
@@ -178,8 +178,8 @@ test("skipping a nickname is remembered; invalid nicknames stay open and do not 
 test("mixer filters enabled controls, sorts configured order and queries actual channel IDs", () => {
   const mixer = createMixer();
   assert.deepEqual(mixer.controls.get("channels").children.map(row => row.dataset.channel), ["2", "65"]);
-  assert.deepEqual(mixer.controls.get("aux").options.map(option => option.value), ["2", "4"]);
-  assert.deepEqual(mixer.socket().sent[0], { selectedAux: 2 });
+  assert.deepEqual(mixer.controls.get("mixSelect").options.map(option => option.value), ["2", "4"]);
+  assert.deepEqual(mixer.socket().sent[0], { selectedMix: 2 });
   mixer.tick(30);
   assert.deepEqual(mixer.queries(), [
     "get 2/2/level", "get 65/2/level",
@@ -317,7 +317,7 @@ test("switching AUX cancels old queries and pending writes, then disables faders
   mixer.level(65, 2, 0);
   const slider = mixer.slider(65);
   slider.value = "0.5"; slider.dispatchEvent({ type: "input" });
-  const aux = mixer.controls.get("aux"); aux.value = "4"; aux.dispatchEvent({ type: "change" });
+  const aux = mixer.controls.get("mixSelect"); aux.value = "4"; aux.dispatchEvent({ type: "change" });
   mixer.tick(100);
   assert.equal(mixer.writes().length, 0);
   assert.equal(slider.disabled, true);
@@ -359,7 +359,7 @@ test("a snapshot mix reload invalidates faders and requeries the selected AUX wi
   assert.deepEqual(rows.map(row => row.querySelector('.level-readout').textContent), previousReadouts);
   assert.equal(mixer.controls.get("mixerStatus").textContent, "Updating mix · 0/2");
   assert.deepEqual(mixer.controls.get("channels").children, rows);
-  assert.deepEqual(mixer.socket().sent[0], { selectedAux: 2 });
+  assert.deepEqual(mixer.socket().sent[0], { selectedMix: 2 });
   mixer.tick(100);
   assert.equal(mixer.writes().length, 0);
   assert.deepEqual(mixer.queries(), [
@@ -371,7 +371,7 @@ test("a snapshot mix reload invalidates faders and requeries the selected AUX wi
   assert.equal(mixer.slider(2).value, previousValues[0]);
   mixer.message({ mixReload: true });
   assert.equal(mixer.slider(2).value, previousValues[0]);
-  const aux = mixer.controls.get('aux'); aux.value = '4'; aux.dispatchEvent({ type: 'change' });
+  const aux = mixer.controls.get('mixSelect'); aux.value = '4'; aux.dispatchEvent({ type: 'change' });
   assert.equal(mixer.slider(2).value, '0');
   assert.equal(slider.value, '0');
   assert.equal(mixer.controls.get('mixerStatus').textContent, 'Loading mix · 0/2');
@@ -427,7 +427,7 @@ for (const [name, source] of [["source", mixerSource], ["production", fs.readFil
     mixer.pan(2, 2, 0);
     const slider = mixer.slider(2);
     slider.value = "0"; slider.dispatchEvent({ type: "input" });
-    const aux = mixer.controls.get("aux"); aux.value = "4"; aux.dispatchEvent({ type: "change" });
+    const aux = mixer.controls.get("mixSelect"); aux.value = "4"; aux.dispatchEvent({ type: "change" });
     mixer.tick(40);
     assert.equal(slider.disabled, true);
     assert.equal(mixer.sends().filter(m => m.set.parameter === "pan").length, 0);
@@ -493,7 +493,7 @@ for (const [name, source] of [["source", mixerSource], ["production", fs.readFil
       const pointer = faderPointer(mixer);
       pointer("pointerdown", 100); pointer("pointermove", 150);
       if (reason === "aux") {
-        const aux = mixer.controls.get("aux"); aux.value = "4"; aux.dispatchEvent({ type: "change" });
+        const aux = mixer.controls.get("mixSelect"); aux.value = "4"; aux.dispatchEvent({ type: "change" });
         mixer.level(2, 4, -12);
       } else if (reason === "pan") {
         mixer.controls.get("panMode").dispatchEvent({ type: "click" });
@@ -568,7 +568,7 @@ test("Safari: the drag handle carries the disabled state itself, through an AUX 
   mixer.tick(30);
   mixer.level(2, 2, -20); mixer.level(65, 2, 0);
   assert.equal(thumb(65).classList.contains("is-disabled"), false);
-  mixer.run('auxSelect.value = "4"; auxSelect.dispatchEvent({ type: "change" })');
+  mixer.run('mixSelect.value = "4"; mixSelect.dispatchEvent({ type: "change" })');
   // Waiting for the new mix: the handle itself is marked, not just the hidden input.
   assert.equal(mixer.slider(65).disabled, true);
   assert.equal(thumb(65).classList.contains("is-disabled"), true);

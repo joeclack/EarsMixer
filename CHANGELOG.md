@@ -5,6 +5,7 @@
 - **External devices are removed.** The server no longer forwards level changes to other OSC devices or accepts OSC from them. Only the desk may send OSC. Saved external devices are dropped the next time desk settings are saved.
 - The server now runs the desk through a driver, so other desks can be added. DiGiCo is the first and works as before.
 - **Apps from before 2.0 can't connect.** The app and browser mixer use a new connection protocol that works with any desk. Older apps show "Update the EarsMixer app" instead of the mixer.
+- Demo mode runs the demo desk inside the server instead of over local network ports.
 - **Presets are removed** from the desk settings. Use templates for saved layouts. An existing `presets.json` is left where it is but ignored.
 
 ## 1.22.2 — 2026-11-28

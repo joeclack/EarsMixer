@@ -91,3 +91,37 @@ test("client messages use channel and mix numbers in mix model units", () => {
   assert.equal(protocol.requestedVersion("/"), 0);
   assert.equal(protocol.requestedVersion("/?protocol=two"), 0);
 });
+
+test("the demo desk driver needs no network, answers requests and keeps sends", async () => {
+  const demo = require("../lib/desk/drivers/demo.js");
+  demo.resetDemoDesk();
+  const events = { log: [], ready(inventory) { this.log.push(["ready", inventory]); }, send(...args) { this.log.push(["send", ...args]); },
+    scene(...args) { this.log.push(["scene", ...args]); }, name() {}, sendsChanged() {}, reset() {} };
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  const driver = demo.create({ events, config: { demo: { channels: 3, mixes: 3 } } });
+  assert.equal(driverFor({ desk: { type: "demo" } }), demo);
+  driver.start();
+  await tick();
+  const [, inventory] = events.log.find(([kind]) => kind === "ready");
+  assert.deepEqual(inventory.channels.map(channel => channel.name), ["Kick", "Snare Top", "Snare Btm"]);
+  assert.deepEqual(inventory.mixes.map(mix => mix.stereo), [false, false, true]);
+  assert.deepEqual(events.log.find(([kind]) => kind === "scene"), ["scene", 1, "Sunday Service"]);
+  events.log.length = 0;
+  for (const parameter of ["level", "pan", "on"]) driver.requestSend(2, 3, parameter);
+  driver.requestSend(9, 1, "level");
+  await tick();
+  assert.deepEqual(events.log, [["send", 2, 3, "level", -12], ["send", 2, 3, "pan", 0], ["send", 2, 3, "on", true]]);
+  driver.setSend(2, 3, "level", -3);
+  driver.setName("channel", 1, "Kick In");
+  driver.stop();
+  // A restarted driver, as after a settings change, still has the desk's state.
+  const restarted = demo.create({ events, config: { demo: { channels: 3, mixes: 3 } } });
+  events.log.length = 0;
+  restarted.start();
+  restarted.requestSend(2, 3, "level");
+  await tick();
+  assert.equal(events.log.find(([kind]) => kind === "ready")[1].channels[0].name, "Kick In");
+  assert.deepEqual(events.log.find(([kind]) => kind === "send"), ["send", 2, 3, "level", -3]);
+  restarted.stop();
+  demo.resetDemoDesk();
+});

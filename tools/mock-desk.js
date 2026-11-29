@@ -2,9 +2,9 @@
 
 /**
  * Mock DiGiCo console for developing / debugging EarsMixer without real hardware.
- * The desk itself lives in lib/demo-desk.js, which the packaged server's demo
- * mode also uses; this script runs it on its own and prints every message, so it
- * doubles as a way to see exactly what the web mixer sends to the desk.
+ * The desk itself lives in tools/mock-digico-desk.js. This script runs it on its
+ * own and prints every message, so it doubles as a way to see exactly what the
+ * server sends to a DiGiCo desk. Demo mode uses the demo desk driver instead.
  *
  * Usage:
  *   node tools/mock-desk.js                 # uses ./config.json (or defaults)
@@ -18,7 +18,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { startDemoDesk } = require("../lib/demo-desk.js");
+const { startDemoDesk } = require("./mock-digico-desk.js");
 
 /**
  * Parse "--flag value" / "--flag" style arguments.

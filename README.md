@@ -59,7 +59,7 @@ npm ci
 npm run dev
 ```
 
-The network demo runs at `http://localhost:8082` with 20 mock channels and eight AUXes, using the same demo desk as the apps' demo mode ([lib/demo-desk.js](lib/demo-desk.js)). It uses isolated settings in `config/demo/` and does not connect to a console.
+The network demo runs at `http://localhost:8082` with 20 mock channels and eight AUXes, against a mock DiGiCo desk on loopback UDP ([tools/mock-digico-desk.js](tools/mock-digico-desk.js)), so it exercises the DiGiCo driver. It uses isolated settings in `config/demo/` and does not connect to a console. The packaged demo mode uses the demo desk driver ([lib/desk/drivers/demo.js](lib/desk/drivers/demo.js)) instead, which needs no network.
 
 For a console-connected source deployment, configure the server and run `npm start`. Keep it running under your service/process manager. Clients use the server computer's reachable IP or configured DNS name.
 

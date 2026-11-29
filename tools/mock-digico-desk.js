@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * A pretend DiGiCo console for demo mode and development.
+ * A pretend DiGiCo console for development and tests of the DiGiCo driver.
  *
  * It listens for OSC on a UDP port and answers the queries the server sends
  * while loading (channel count, AUX modes, channel and AUX names, snapshot,
@@ -9,23 +9,14 @@
  * phones can use a full mixer without a desk. Sends set by phones are kept, so
  * moving a fader and reloading shows the new level.
  *
- * Used in-process by the packaged server's demo mode (see lib/demo-mode.js) and
- * by tools/mock-desk.js for development.
+ * Run by tools/mock-desk.js, which tools/dev.cjs and the integration tests use.
+ * Demo mode doesn't use it: the demo desk driver (lib/desk/drivers/demo.js)
+ * needs no network.
  */
 
 const osc = require("osc");
 
-const CHANNEL_NAMES = [
-	"Kick", "Snare Top", "Snare Btm", "Hi Hat", "Rack Tom", "Floor Tom",
-	"OH L", "OH R", "Bass", "Gtr 1", "Gtr 2",
-	"Acoustic", "Keys", "MD", "Click", "Track",
-	"Vox 1", "Vox 2", "Vox 3", "Vox 4", "MC"
-];
-const AUX_NAMES = [
-	"Drums IEM", "Bass IEM", "Gtr IEM", "Keys IEM", "Vox 1 IEM", "MD Mix",
-	"Vox 2 IEM", "Vox 3 IEM", "Vox 4 IEM"
-];
-const SNAPSHOT_NAMES = ["Default", "Sunday Service", "Band 1", "Support", "Headliner", "Walk Out"];
+const { SCENE_NAMES, FIRST_SCENE, channelName, mixName, sceneName, mixIsStereo } = require("../lib/desk/demo-data.js");
 
 /** Default send level (dB), pan (0..1) or on (1) before anything has moved it. */
 function defaultSend(address) {
@@ -48,12 +39,10 @@ function defaultSend(address) {
 function startDemoDesk({ host = "127.0.0.1", port, replyPort, channels = 20, auxes = 8, live = false, dropQueryOnce = null, log = () => {} }) {
 	const state = {
 		channelCount: channels,
-		auxModes: Array.from({ length: auxes }, (_, i) => (i % 3 === 2 ? 2 : 1)),
-		snapshotIndex: 1,
+		auxModes: Array.from({ length: auxes }, (_, i) => (mixIsStereo(i + 1) ? 2 : 1)),
+		snapshotIndex: FIRST_SCENE,
 		sends: new Map(),
 	};
-	const channelName = n => CHANNEL_NAMES[(n - 1) % CHANNEL_NAMES.length] || `Channel ${n}`;
-	const auxName = n => AUX_NAMES[(n - 1) % AUX_NAMES.length] || `Aux ${n}`;
 
 	const udpPort = new osc.UDPPort({ localAddress: host, localPort: port, metadata: false });
 	let replyTo = null; // the server's address and port, learned from its first packet
@@ -80,12 +69,12 @@ function startDemoDesk({ host = "127.0.0.1", port, replyPort, channels = 20, aux
 			let m;
 			if (query === "/Console/Channels") return reply("/Console/Input_Channels", [state.channelCount]);
 			if (query === "/Console/Aux_Outputs/modes") return reply("/Console/Aux_Outputs/modes", state.auxModes.slice());
-			if ((m = query.match(/^\/Aux_Outputs\/(\d+)\/Buss_Trim\/name$/))) return reply(`/Aux_Outputs/${m[1]}/Buss_Trim/name`, [auxName(Number(m[1]))]);
+			if ((m = query.match(/^\/Aux_Outputs\/(\d+)\/Buss_Trim\/name$/))) return reply(`/Aux_Outputs/${m[1]}/Buss_Trim/name`, [mixName(Number(m[1]))]);
 			if ((m = query.match(/^\/Input_Channels\/(\d+)\/Channel_Input\/name$/))) return reply(`/Input_Channels/${m[1]}/Channel_Input/name`, [channelName(Number(m[1]))]);
 			if (query === "/Snapshots/Current_Snapshot") return reply("/Snapshots/Current_Snapshot", [state.snapshotIndex]);
 			if (query === "/Snapshots/names") {
 				// The server expects args[0] to be the current index and the name last.
-				return reply("/Snapshots/name", [state.snapshotIndex, SNAPSHOT_NAMES[state.snapshotIndex] || `Snapshot ${state.snapshotIndex}`]);
+				return reply("/Snapshots/name", [state.snapshotIndex, sceneName(state.snapshotIndex)]);
 			}
 			if (/^\/Input_Channels\/\d+\/Aux_Send\/\d+\/send_(level|pan|on)$/.test(query)) {
 				return reply(query, [state.sends.has(query) ? state.sends.get(query) : defaultSend(query)]);
@@ -110,8 +99,8 @@ function startDemoDesk({ host = "127.0.0.1", port, replyPort, channels = 20, aux
 			ready = true;
 			if (live) {
 				liveTimer = setInterval(() => {
-					state.snapshotIndex = (state.snapshotIndex + 1) % SNAPSHOT_NAMES.length;
-					log(`[live] snapshot -> ${state.snapshotIndex} "${SNAPSHOT_NAMES[state.snapshotIndex]}"`);
+					state.snapshotIndex = (state.snapshotIndex + 1) % SCENE_NAMES.length;
+					log(`[live] snapshot -> ${state.snapshotIndex} "${sceneName(state.snapshotIndex)}"`);
 					reply("/Snapshots/Current_Snapshot", [state.snapshotIndex]);
 				}, 15000);
 				liveTimer.unref?.();

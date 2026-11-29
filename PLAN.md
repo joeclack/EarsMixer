@@ -35,11 +35,11 @@ Work happens on the `v2` branch, landed as a series of PRs into it, and merges i
 
 ### Steps
 
-- [ ] **Core and DiGiCo driver.** Add the mix model and driver interface. Move the DiGiCo OSC code from `lib/server/desk.js` into `lib/drivers/digico/` and run the core on the mix model. Behaviour with a DiGiCo desk stays the same, and the existing tests pass or are moved to the model.
+- [x] **Core and DiGiCo driver.** Add the mix model and driver interface. Move the DiGiCo OSC code from `lib/server/desk.js` into `lib/drivers/digico/` and run the core on the mix model. Behaviour with a DiGiCo desk stays the same, and the existing tests pass or are moved to the model. Until the next step, `lib/server/client-protocol.js` converts between the model and the DiGiCo-style client messages.
 - [ ] **Neutral client protocol.** Replace OSC addresses in the WebSocket API, `lib/server/clients.js`, `links.js` and `web/mixer.js` with typed messages, add the protocol version check and send capabilities so clients hide pan and mute when a desk lacks them. Companion PR in EarsMixerApp `v2`.
 - [ ] **Demo driver.** Turn `lib/demo-desk.js` into a `demo` driver that needs no network. Keep demo mode on Windows and macOS and `npm run mock-desk` working.
-- [ ] **External devices.** Decide whether forwarding to external OSC devices stays as a DiGiCo-only option or is removed, and update settings, `security.js` and the docs.
-- [ ] **Settings and migration.** Add `desk.type` with a desk picker in the admin dashboard. Existing `global.json`, `state.json` and `presets.json` load as `digico` with their channel and mix numbers unchanged, and the `.bak` recovery still works.
+- [x] **External devices and presets.** Both are removed: only the desk sends and receives OSC, and templates replace presets.
+- [ ] **Settings and migration.** Add `desk.type` with a desk picker in the admin dashboard. Existing `global.json` and `state.json` load as `digico` with their channel and mix numbers unchanged, and the `.bak` recovery still works.
 - [ ] **X32 driver.** OSC over UDP on port 10023, with `/xremote` renewed every few seconds. Map sends to `/ch/NN/mix/MM/level|on|pan`, names to `/ch/NN/config/name` and `/bus/MM/config/name`, stereo mixes to `/config/buslink`, and scenes to the X32 show and scene addresses. Convert the X32 fader law to dB. Add an X32 mode to the mock desk and unit tests for address and value conversion.
 - [ ] **Docs and release.** Update the README, the in-app and website wording ("DiGiCo" to supported desks), `lib/AGENTS.md`, the changelog and installers. Bump the product to 2.0.0.
 

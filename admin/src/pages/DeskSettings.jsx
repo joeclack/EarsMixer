@@ -20,7 +20,7 @@ async function loadSettings() {
   return { desks, form: {
     deskType: config.desk.type || "digico",
     serverName: config.server.name || "", serverIp: config.server.ip, serverPort: String(config.server.port), oscPort: String(config.osc.port),
-    deskIp: config.desk.ip || "", deskPort: String(config.desk.port || 9000), debug: config.debug === true,
+    deskIp: config.desk.ip || "", deskPort: String(config.desk.port || 9000), midiChannel: String(config.desk.midiChannel || 1), debug: config.debug === true,
     aux: aux.map((entry, index) => ({ number: entry.number ?? index + 1, enabled: entry.enabled, name: entry.name, colour: entry.colour, icon: entry.icon || "" })),
     channels: channels.map((entry, index) => ({ number: index + 1, enabled: entry.enabled, name: entry.name, order: entry.order, title: entry.title || "", colour: entry.colour || "", icon: entry.icon || "" }))
       .sort((a, b) => a.order - b.order),
@@ -32,7 +32,7 @@ function formBody(form) {
   body.set("server_name", form.serverName.trim());
   body.set("server_port", form.serverPort); body.set("osc_port", form.oscPort);
   body.set("desk_type", form.deskType);
-  body.set("desk_ip", form.deskIp.trim()); body.set("desk_port", form.deskPort);
+  body.set("desk_ip", form.deskIp.trim()); body.set("desk_port", form.deskPort); body.set("desk_midi_channel", form.midiChannel);
   if (form.debug) body.set("debug", "debug");
   for (const aux of form.aux) {
     body.append("auxNumber[]", String(aux.number));
@@ -185,6 +185,7 @@ export function DeskSettings({ status, reload }) {
     if (desk.fields.address && !form.deskIp.trim()) return ["connection", "Enter the desk's IP address."];
     const ports = [form.serverPort, ...(desk.fields.receivePort ? [form.oscPort] : []), ...(desk.fields.deskPort ? [form.deskPort] : [])];
     if (!ports.every(validPort)) return ["connection", "Ports must be numbers between 1 and 65535."];
+    if (desk.fields.midiChannel && !(/^\d+$/.test(form.midiChannel) && Number(form.midiChannel) >= 1 && Number(form.midiChannel) <= 16)) return ["connection", "The MIDI channel must be a number from 1 to 16."];
     return null;
   };
   const save = async () => {
@@ -232,6 +233,7 @@ export function DeskSettings({ status, reload }) {
         <div className="field-row">
           {desk.fields.address ? <Field label="Desk IP address" className="grow" value={form.deskIp} required inputMode="decimal" onInput={event => set({ deskIp: event.currentTarget.value })} /> : null}
           {desk.fields.deskPort ? <Field label="Desk receive port" className="port" value={form.deskPort} inputMode="numeric" onInput={event => set({ deskPort: event.currentTarget.value })} /> : null}
+          {desk.fields.midiChannel ? <Field label="MIDI channel" className="port" value={form.midiChannel} inputMode="numeric" onInput={event => set({ midiChannel: event.currentTarget.value })} /> : null}
           {desk.fields.receivePort ? <Field label="OSC receive port" className="port" value={form.oscPort} inputMode="numeric" onInput={event => set({ oscPort: event.currentTarget.value })} hint="The desk sends to this port." /> : null}
           <Field label="Web port" className="port" value={form.serverPort} inputMode="numeric" onInput={event => set({ serverPort: event.currentTarget.value })} />
         </div>

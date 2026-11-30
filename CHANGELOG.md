@@ -7,6 +7,7 @@
 - **Apps from before 2.0 can't connect.** The app and browser mixer use a new connection protocol that works with any desk. Older apps show "Update the EarsMixer app" instead of the mixer.
 - Demo mode runs the demo desk inside the server instead of over local network ports.
 - **Behringer X32 and Midas M32 support.** Choose the console in Desk settings and enter its IP address. Musicians get the 32 inputs, 8 aux inputs and 8 FX returns, and the 16 mix buses as their mixes. Linked buses are one stereo mix.
+- **Allen & Heath SQ support** (SQ-5, SQ-6, SQ-7). Enter the SQ's address and MIDI channel in Desk settings. Musicians get inputs 1–48 and FX returns 1–8, with Aux 1–12 as their mixes. The SQ doesn't share names over MIDI, so name channels and mixes in Desk settings and EarsMixer keeps them.
 - **Behringer X Air and Midas MR support** (XR12, XR16, XR18, X18, MR12, MR18). Musicians get the inputs, the aux return and the FX returns, and the buses as their mixes. Per-send mute and pan aren't available on these mixers yet.
 - **Desk settings** has a desk picker. It shows only the connection settings that desk needs, with where to turn on remote control, and calls the mixes what the desk calls them. Existing settings are a DiGiCo desk.
 - **Presets are removed** from the desk settings. Use templates for saved layouts. An existing `presets.json` is left where it is but ignored.

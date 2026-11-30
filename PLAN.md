@@ -51,6 +51,14 @@ Work happens on the `v2` branch, landed as a series of PRs into it, and merges i
   - Addresses are from the open-source xair-api library; the official X AIR protocol PDF couldn't be fetched.
   - Mute, send pan and snapshots are off until checked on a mixer: they aren't in the sources used. `npm run mock-x32 -- --xair XR18` runs a mock.
 - [ ] **X Air on a real mixer.** Check loading and the model, names, levels, linked buses, renames and changes made in the X AIR app reaching phones. Find whether sends have an on/off and a pan address (`/ch/01/mix/01/on`, `/ch/01/mix/01/pan`) and how snapshots are reported, and turn those on.
+- [x] **Allen & Heath SQ driver.** `lib/desk/drivers/sq.js` for the SQ-5, SQ-6 and SQ-7, from Allen & Heath's *SQ MIDI Protocol* (Issue 5).
+  - Plain MIDI over TCP port 51325 on the SQ's MIDI channel, with a new MIDI channel setting in Desk settings. Sends are NRPN messages, read with the protocol's "get" (`Bn 60 7F`), and the desk's own changes are followed.
+  - Channels are inputs 1–48 and FX returns 1–8 (49–56). Mixes are Aux 1–12. A send's on/off is its assignment to the aux.
+  - Levels assume the default Linear Taper fader law, fitted to the protocol's level table to within one step. Scene recalls (bank and program change) reload sends.
+  - The SQ can't send names or say which auxes are stereo over MIDI. EarsMixer keeps names typed in Desk settings for desks like this (`capabilities.names: false`), and treats every aux as mono.
+  - `npm run mock-sq` runs a mock SQ.
+- [ ] **SQ on a real desk.** Check that gets are answered, that changes on the desk reach phones, the level law against the desk's meters, scene recall, and how stereo auxes are numbered and panned.
+- [ ] **Other Allen & Heath desks.** Qu, Avantis, dLive, GLD and CQ have their own MIDI protocol documents with different parameter numbers. They could share the SQ driver's TCP and MIDI code.
 - [ ] **X32 on a real console.** Check against the church X32: loading, names, linked buses, levels at several points on the fader, mutes, pan on a linked pair, scene recall, renames, and changes made on the console reaching phones.
 - [ ] **Docs and release.** Update the README, the in-app and website wording ("DiGiCo" to supported desks), `lib/AGENTS.md`, the changelog and installers. Bump the product to 2.0.0.
 

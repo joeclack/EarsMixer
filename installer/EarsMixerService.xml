@@ -1,7 +1,7 @@
 <service>
   <id>EarsMixer</id>
   <name>EarsMixer</name>
-  <description>EarsMixer web and OSC server for DiGiCo consoles.</description>
+  <description>EarsMixer personal monitor mixing server.</description>
   <executable>%BASE%\EarsMixer.exe</executable>
   <workingdirectory>%ProgramData%\EarsMixer</workingdirectory>
   <env name="OSC_WEBMIXER_HOME" value="%ProgramData%\EarsMixer" />

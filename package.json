@@ -5,7 +5,7 @@
         "node": ">=22.13.0"
     },
     "version": "2.24.1",
-    "description": "A server that allows web clients and other external devices to control their own mix for DiGiCo sound desks.",
+    "description": "A server that lets musicians control their own monitor mix from their phones, for DiGiCo, Behringer, Midas, Allen & Heath, Yamaha and Soundcraft desks.",
     "author": "Marc Castles",
     "homepage": "https://github.com/joeclack/EarsMixer",
     "repository": {
@@ -39,7 +39,13 @@
         "OSC",
         "sound",
         "audio",
-        "DiGiCo"
+        "DiGiCo",
+        "Behringer",
+        "Midas",
+        "Allen & Heath",
+        "Yamaha",
+        "Soundcraft",
+        "monitor mix"
     ],
     "devDependencies": {
         "@yao-pkg/pkg": "^6.22.0",

@@ -86,6 +86,8 @@ Work happens on the `v2` branch, landed as a series of PRs into it, and merges i
 - [ ] **Yamaha on a real console.** Check against a TF or DM3: the model name, reply and NOTIFY formats, levels, pan on a stereo mix and how stereo mixes can be detected, names, scene recall and the `ssinfo_ex` reply, and whether the console closes an idle connection.
 - [ ] **Yamaha DM7 and Rivage.** Larger layouts (DM7: 120 inputs, 48 mixes; Rivage: 288 and 72) over the same protocol.
 - [ ] **X32 on a real console.** Check against the church X32: loading, names, linked buses, levels at several points on the fader, mutes, pan on a linked pair, scene recall, renames, and changes made on the console reaching phones.
-- [ ] **Docs and release.** Update the README, the in-app and website wording ("DiGiCo" to supported desks), `lib/AGENTS.md`, the changelog and installers. Bump the product to 2.0.0.
+- [x] **Docs and wording.** The README lists the supported desks with their setup, the package, service and macOS descriptions no longer say DiGiCo only, and the changelog has a 2.0.0 section. `/api/connection` reports the protocol version, and the 2.0 app refuses older servers with a message to update them.
+- [x] **Version.** The product version is 2.0.0 (`installer/version.inc.iss`). The Node package version stays in its own series (2.24.1). The app is 2.0.0.
+- [ ] **Release.** Merge `v2` into `main` once the real-desk checks above that matter for launch are done (at least DiGiCo, as today's users have it). Publish the website's 2.0 pages and the 2.0 app at the same time, since 2.0 servers and apps only work with each other.
 
 **Ready when** a DiGiCo desk and an X32 each pass the release checks with the 2.0 app and browser mixer, existing 1.x settings and templates upgrade on Windows and macOS, and an older app is refused with an update message.

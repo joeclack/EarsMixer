@@ -59,6 +59,13 @@ Work happens on the `v2` branch, landed as a series of PRs into it, and merges i
   - `npm run mock-sq` runs a mock SQ.
 - [ ] **SQ on a real desk.** Check that gets are answered, that changes on the desk reach phones, the level law against the desk's meters, scene recall, and how stereo auxes are numbered and panned.
 - [ ] **Other Allen & Heath desks.** Qu, Avantis, dLive, GLD and CQ have their own MIDI protocol documents with different parameter numbers. They could share the SQ driver's TCP and MIDI code.
+- [x] **Yamaha driver.** `lib/desk/drivers/yamaha.js` for the TF series, DM3 and CL/QL, using Yamaha's remote control protocol (RCP) over TCP port 49280.
+  - Yamaha doesn't publish RCP for these consoles. Commands, value ranges and sizes come from the Bitfocus Companion Yamaha RCP module's parameter lists and github.com/BrenekH/yamaha-rcp-docs.
+  - `devinfo productname` picks the layout: TF has 40 inputs, 4 stereo-input sides, 4 FX-return sides and 20 mixes; DM3 has 16, 2, 4 and 6; CL/QL has 72 inputs, 16 stereo-input sides and 24 mixes.
+  - Sends are `MIXER:Current/<InCh|StInCh|FxRtnCh>/ToMix/<Level|On|Pan>` (dB × 100, -32768 for -inf; pan -63 to 63). Changes from the console arrive as `NOTIFY set`. Names are read after loading and written back. Scene recalls (`sscurrent_ex`) reload sends.
+  - Every mix is treated as mono until stereo mixes can be detected. `npm run mock-yamaha` runs a mock.
+- [ ] **Yamaha on a real console.** Check against a TF or DM3: the model name, reply and NOTIFY formats, levels, pan on a stereo mix and how stereo mixes can be detected, names, scene recall and the `ssinfo_ex` reply, and whether the console closes an idle connection.
+- [ ] **Yamaha DM7 and Rivage.** Larger layouts (DM7: 120 inputs, 48 mixes; Rivage: 288 and 72) over the same protocol.
 - [ ] **X32 on a real console.** Check against the church X32: loading, names, linked buses, levels at several points on the fader, mutes, pan on a linked pair, scene recall, renames, and changes made on the console reaching phones.
 - [ ] **Docs and release.** Update the README, the in-app and website wording ("DiGiCo" to supported desks), `lib/AGENTS.md`, the changelog and installers. Bump the product to 2.0.0.
 

@@ -61,7 +61,7 @@ npm run dev
 
 The network demo runs at `http://localhost:8082` with 20 mock channels and eight AUXes, against a mock DiGiCo desk on loopback UDP ([tools/mock-digico-desk.js](tools/mock-digico-desk.js)), so it exercises the DiGiCo driver. It uses isolated settings in `config/demo/` and does not connect to a console. The packaged demo mode uses the demo desk driver ([lib/desk/drivers/demo.js](lib/desk/drivers/demo.js)) instead, which needs no network.
 
-To try the X32 driver without a console, run `npm run mock-x32` (a pretend X32 on UDP port 10023), then in the admin's Desk settings choose **Behringer X32 / Midas M32** with this computer's address. For an X Air, run `npm run mock-x32 -- --xair XR18` (port 10024) and choose **Behringer X Air / Midas MR**. For an Allen & Heath SQ, run `npm run mock-sq` (TCP port 51325, MIDI channel 1) and choose **Allen & Heath SQ**.
+To try the X32 driver without a console, run `npm run mock-x32` (a pretend X32 on UDP port 10023), then in the admin's Desk settings choose **Behringer X32 / Midas M32** with this computer's address. For an X Air, run `npm run mock-x32 -- --xair XR18` (port 10024) and choose **Behringer X Air / Midas MR**. For an Allen & Heath SQ, run `npm run mock-sq` (TCP port 51325, MIDI channel 1) and choose **Allen & Heath SQ**. For a Yamaha, run `npm run mock-yamaha` (a TF5 on TCP port 49280, or `-- --model DM3`) and choose **Yamaha TF / DM3 / CL / QL**.
 
 For a console-connected source deployment, configure the server and run `npm start`. Keep it running under your service/process manager. Clients use the server computer's reachable IP or configured DNS name.
 

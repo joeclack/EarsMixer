@@ -45,6 +45,12 @@ Work happens on the `v2` branch, landed as a series of PRs into it, and merges i
   - Channels 1–32 are the inputs, 33–40 the aux inputs and 41–48 the FX returns. Mixes are the 16 buses, and a linked pair (`/config/buslink`) is one stereo mix numbered by its odd bus.
   - Sends map to `…/mix/MM/level|on|pan`, names to `…/config/name`, and the scene to `/-show/prepos/current`. Levels use the X32 fader law on its 1024 steps.
   - Mix numbers can skip, so the desk settings form now sends each mix row's number (`auxNumber`).
+- [x] **X Air driver.** `lib/desk/drivers/xair.js` for the Behringer XR12, XR16, XR18 and X18 and the Midas MR12 and MR18, sharing the X32's OSC code in `lib/desk/drivers/behringer-osc.js`.
+  - UDP port 10024. The model comes from `/xinfo` and sets the inputs (12 or 16) and buses (2, 4 or 6).
+  - Channels are the inputs, then the aux return (`/rtn/aux`) and the four FX returns (`/rtn/1`–`/rtn/4`). Buses are `/bus/N`.
+  - Addresses are from the open-source xair-api library; the official X AIR protocol PDF couldn't be fetched.
+  - Mute, send pan and snapshots are off until checked on a mixer: they aren't in the sources used. `npm run mock-x32 -- --xair XR18` runs a mock.
+- [ ] **X Air on a real mixer.** Check loading and the model, names, levels, linked buses, renames and changes made in the X AIR app reaching phones. Find whether sends have an on/off and a pan address (`/ch/01/mix/01/on`, `/ch/01/mix/01/pan`) and how snapshots are reported, and turn those on.
 - [ ] **X32 on a real console.** Check against the church X32: loading, names, linked buses, levels at several points on the fader, mutes, pan on a linked pair, scene recall, renames, and changes made on the console reaching phones.
 - [ ] **Docs and release.** Update the README, the in-app and website wording ("DiGiCo" to supported desks), `lib/AGENTS.md`, the changelog and installers. Bump the product to 2.0.0.
 

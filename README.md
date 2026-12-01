@@ -9,15 +9,15 @@ Choose the desk in the admin's **Desk settings › Connection** and enter its IP
 | Desk | Connection | On the desk | Tested on hardware |
 | --- | --- | --- | --- |
 | DiGiCo SD Series and Quantum | OSC, UDP 9000 to the desk, 8000 back | Setup › External Control › **DiGiCo iPad**, with matching ports. S-Series isn't supported. | Yes |
-| Behringer X32 / Midas M32 | OSC, UDP 10023 | Nothing: remote control is always on | Not yet |
-| Behringer X Air / Midas MR (XR12, XR16, XR18, X18, MR12, MR18) | OSC, UDP 10024 | Nothing. Send mute, send pan and snapshots aren't available yet | Not yet |
-| Behringer WING, WING Compact, WING Rack | OSC, UDP 2223 | Nothing. The WING sends changes to one OSC app at a time | Not yet |
-| Allen & Heath SQ-5, SQ-6, SQ-7 | MIDI over TCP 51325 | Set the MIDI channel in EarsMixer to match (Utility › General › MIDI) and keep NRPN Fader Law on Linear Taper. Name channels and mixes in EarsMixer: the SQ doesn't share names over MIDI | Not yet |
-| Allen & Heath Qu-16, Qu-24, Qu-32, Qu-Pac, Qu-SB | MIDI over TCP 51325 | Nothing. The Qu allows one MIDI connection at a time | Not yet |
-| Yamaha TF, DM3, CL, QL | Remote control protocol, TCP 49280 | Nothing | Not yet |
-| Soundcraft Ui12, Ui16, Ui24R | The mixer's web app connection, port 80 | Nothing | Not yet |
+| Behringer X32 / Midas M32 | OSC, UDP 10023 | Nothing: remote control is always on | Not yet (Beta) |
+| Behringer X Air / Midas MR (XR12, XR16, XR18, X18, MR12, MR18) | OSC, UDP 10024 | Nothing. Send mute, send pan and snapshots aren't available yet | Not yet (Beta) |
+| Behringer WING, WING Compact, WING Rack | OSC, UDP 2223 | Nothing. The WING sends changes to one OSC app at a time | Not yet (Beta) |
+| Allen & Heath SQ-5, SQ-6, SQ-7 | MIDI over TCP 51325 | Set the MIDI channel in EarsMixer to match (Utility › General › MIDI) and keep NRPN Fader Law on Linear Taper. Name channels and mixes in EarsMixer: the SQ doesn't share names over MIDI | Not yet (Beta) |
+| Yamaha TF, DM3, CL, QL | Remote control protocol, TCP 49280 | Nothing | Not yet (Beta) |
 
-Drivers marked "Not yet" were built from each maker's protocol documents (or well-used open-source libraries where there are none) and tested against mock desks. [PLAN.md](PLAN.md) lists what to check on each real desk.
+Drivers marked "Not yet" were built from each maker's protocol documents (or well-used open-source libraries where there are none) and tested against mock desks. The desk picker labels them **Beta**. [PLAN.md](PLAN.md) lists what to check on each real desk.
+
+There are also drivers for the Allen & Heath Qu (`qu.js`) and Soundcraft Ui (`soundcraft.js`). They're hidden from the desk picker until they've been tested on a real desk, because they're the most likely to need changes.
 
 ## Components
 
@@ -78,7 +78,7 @@ npm run dev
 
 The network demo runs at `http://localhost:8082` with 20 mock channels and eight AUXes, against a mock DiGiCo desk on loopback UDP ([tools/mock-digico-desk.js](tools/mock-digico-desk.js)), so it exercises the DiGiCo driver. It uses isolated settings in `config/demo/` and does not connect to a console. The packaged demo mode uses the demo desk driver ([lib/desk/drivers/demo.js](lib/desk/drivers/demo.js)) instead, which needs no network.
 
-To try the X32 driver without a console, run `npm run mock-x32` (a pretend X32 on UDP port 10023), then in the admin's Desk settings choose **Behringer X32 / Midas M32** with this computer's address. For an X Air, run `npm run mock-x32 -- --xair XR18` (port 10024) and choose **Behringer X Air / Midas MR**. For an Allen & Heath SQ, run `npm run mock-sq` (TCP port 51325, MIDI channel 1) and choose **Allen & Heath SQ**. For a Yamaha, run `npm run mock-yamaha` (a TF5 on TCP port 49280, or `-- --model DM3`) and choose **Yamaha TF / DM3 / CL / QL**. There are also `npm run mock-qu` (TCP 51325), `npm run mock-wing` (UDP 2223) and `npm run mock-soundcraft` (WebSocket on port 8080).
+To try the X32 driver without a console, run `npm run mock-x32` (a pretend X32 on UDP port 10023), then in the admin's Desk settings choose **Behringer X32 / Midas M32** with this computer's address. For an X Air, run `npm run mock-x32 -- --xair XR18` (port 10024) and choose **Behringer X Air / Midas MR**. For an Allen & Heath SQ, run `npm run mock-sq` (TCP port 51325, MIDI channel 1) and choose **Allen & Heath SQ**. For a Yamaha, run `npm run mock-yamaha` (a TF5 on TCP port 49280, or `-- --model DM3`) and choose **Yamaha TF / DM3 / CL / QL**. For a WING, run `npm run mock-wing` (UDP 2223). `npm run mock-qu` (TCP 51325) and `npm run mock-soundcraft` (WebSocket on port 8080) are for the hidden drivers: to try one, set `desk.type` to `qu` or `soundcraft` in the saved config.
 
 For a console-connected source deployment, configure the server and run `npm start`. Keep it running under your service/process manager. Clients use the server computer's reachable IP or configured DNS name.
 

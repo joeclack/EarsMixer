@@ -295,6 +295,8 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     const desks = await (await fetch(base + "/api/admin/desks")).json();
     assert(desks.some(desk => desk.id === "digico" && desk.mixesLabel === "AUX mixes" && desk.fields.receivePort));
     assert(!desks.some(desk => desk.id === "demo"), "the demo desk is only for demo mode");
+    assert(!desks.some(desk => desk.id === "qu" || desk.id === "soundcraft"), "untested drivers are hidden");
+    assert(desks.find(desk => desk.id === "digico").beta === false && desks.find(desk => desk.id === "x32").beta === true);
     for (const invalid of [{ server_port: "-1" }, { osc_port: "70000" }, { desk_port: "0" }, { osc_port: "" }, { desk_ip: " " }, { server_name: "x".repeat(64) },
       { desk_type: "unknown" }, { desk_type: "demo" }]) {
       assert.equal((await saveSettings(invalid)).status, 400, JSON.stringify(invalid));

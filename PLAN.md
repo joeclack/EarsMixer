@@ -64,7 +64,7 @@ Work happens on the `v2` branch, landed as a series of PRs into it, and merges i
   - Channels are inputs, ST1–3 and FX returns 1–4. Mixes are 1–4 (mono) and 5-6, 7-8, 9-10 (stereo).
   - Names are read and written with SysEx (cut to 6 characters). A scene recall asks for the state again. Silence beyond the Qu's Active Sense means the connection is lost.
   - `npm run mock-qu` runs a mock.
-- [ ] **Qu on a real desk.** Check the Qu-Pac and Qu-SB channel counts (taken as 32), the name length, the level table between its rows, and that the one-connection limit is reported clearly.
+- [ ] **Qu on a real desk.** The driver is hidden from the desk picker (`selectable: false`) until this is done. Check the Qu-Pac and Qu-SB channel counts (taken as 32), the name length, the level table between its rows, and that the one-connection limit is reported clearly.
 - [ ] **Other Allen & Heath desks.** Avantis, dLive, GLD and CQ have their own MIDI protocol documents. They could share the SQ or Qu driver's TCP and MIDI code.
 - [x] **Behringer WING driver.** `lib/desk/drivers/wing.js` for the WING, WING Compact and WING Rack, from *WING Remote Protocols* (v3.0.5).
   - OSC on UDP 2223, with queries answered as `,sff` or `,sfi` (value last). `/*S` subscribes to changes and is renewed every 8 seconds.
@@ -77,7 +77,7 @@ Work happens on the `v2` branch, landed as a series of PRs into it, and merges i
   - Channels are inputs, line in L/R, player L/R and FX returns 1–4. Mixes are the AUX buses, with a linked pair (`a.N.stereoIndex`) as one stereo mix whose changes go to both.
   - Sends are `<type>.<n>.aux.<bus>.value|mute|pan`, using the mixer's own fader law from the library. The current snapshot name is shown.
   - `npm run mock-soundcraft` runs a mock.
-- [ ] **Soundcraft Ui on a real mixer.** Check the connection path and port, how long the initial state takes, linked AUX pairs, and snapshot loads.
+- [ ] **Soundcraft Ui on a real mixer.** The driver is hidden from the desk picker (`selectable: false`) until this is done. Check the connection path and port, how long the initial state takes, linked AUX pairs, and snapshot loads.
 - [x] **Yamaha driver.** `lib/desk/drivers/yamaha.js` for the TF series, DM3 and CL/QL, using Yamaha's remote control protocol (RCP) over TCP port 49280.
   - Yamaha doesn't publish RCP for these consoles. Commands, value ranges and sizes come from the Bitfocus Companion Yamaha RCP module's parameter lists and github.com/BrenekH/yamaha-rcp-docs.
   - `devinfo productname` picks the layout: TF has 40 inputs, 4 stereo-input sides, 4 FX-return sides and 20 mixes; DM3 has 16, 2, 4 and 6; CL/QL has 72 inputs, 16 stereo-input sides and 24 mixes.

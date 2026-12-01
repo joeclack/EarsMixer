@@ -225,9 +225,10 @@ export function DeskSettings({ status, reload }) {
         <div className="field-row">
           <label className="field grow">Desk
             <select value={form.deskType} onChange={event => chooseDesk(event.currentTarget.value)}>
-              {desks.map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+              {desks.map(entry => <option key={entry.id} value={entry.id}>{entry.label}{entry.beta ? " (Beta)" : ""}</option>)}
             </select>
             {desk.setupHint ? <span>{desk.setupHint}</span> : null}
+            {desk.beta ? <span><strong>Beta:</strong> this desk hasn't been tested on real hardware yet. If something doesn't work, email support@earsmixer.app with your desk's model.</span> : null}
           </label>
         </div>
         <div className="field-row">

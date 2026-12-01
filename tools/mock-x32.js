@@ -47,6 +47,8 @@ function defaultValue(address, links) {
 	if ((match = /^\/config\/buslink\/(\d+)-\d+$/.exec(address))) return links.includes(Math.ceil(Number(match[1]) / 2)) ? 1 : 0;
 	if ((match = /^\/(ch|auxin|fxrtn)\/\d\d\/mix\/\d\d\/(level|pan|on)$/.exec(address))) return match[2] === "level" ? DEFAULT_LEVEL : match[2] === "pan" ? 0.5 : 1;
 	if (address === "/-show/prepos/current") return FIRST_SCENE;
+	// Preferences › Show control: 0 cues, 1 scenes, 2 snippets.
+	if (address === "/-prefs/show_control") return 1;
 	if ((match = /^\/-show\/showfile\/scene\/(\d{3})\/name$/.exec(address))) return SCENE_NAMES[Number(match[1])] ?? "";
 	return undefined;
 }
@@ -54,7 +56,7 @@ function defaultValue(address, links) {
 // The OSC type the console uses for a value at this address.
 function typed(address, value) {
 	if (typeof value === "string") return { type: "s", value };
-	if (/\/on$|\/buslink\/|\/prepos\/current$/.test(address)) return { type: "i", value };
+	if (/\/on$|\/buslink\/|\/prepos\/current$|\/show_control$/.test(address)) return { type: "i", value };
 	return { type: "f", value };
 }
 

@@ -23,7 +23,8 @@ function defaultValue(address, stereoBuses) {
 	if ((match = /^\/bus\/(\d+)\/busmono$/.exec(address))) return stereoBuses.includes(Number(match[1])) ? 0 : 1;
 	if ((match = /^\/(ch|aux)\/\d+\/send\/\d+\/(lvl|on|pan)$/.exec(address))) return match[2] === "lvl" ? -10 : match[2] === "on" ? 1 : 0;
 	if (address === "/$ctl/lib/$actidx") return 1;
-	if (address === "/$ctl/lib/$active") return "Sunday Service";
+	// The real console gives the scene file's path.
+	if (address === "/$ctl/lib/$active") return "I:SUNDAY/Sunday Service.snap";
 	return undefined;
 }
 

@@ -127,6 +127,14 @@ test("the X32 driver loads the console, reads and writes sends, and follows chan
     assert(find("sendsChanged"));
     assert.deepEqual(find("scene", entry => entry[1] === 2), ["scene", 2, "Band 1"]);
 
+    // With Show control set to Cues, the current item is a cue, not a scene.
+    mock.change("/-prefs/show_control", 0);
+    await waitFor(() => find("scene", entry => entry[2] === "Cue 2"), "the cue to be named");
+    mock.change("/-show/prepos/current", 3);
+    await waitFor(() => find("scene", entry => entry[1] === 3), "the next cue");
+    assert.deepEqual(find("scene", entry => entry[1] === 3), ["scene", 3, "Cue 3"]);
+    mock.change("/-prefs/show_control", 1);
+
     // Linking buses changes the mixes, so everything is read again.
     log.length = 0;
     mock.change("/config/buslink/1-2", 1);

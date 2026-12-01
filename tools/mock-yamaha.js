@@ -54,7 +54,9 @@ function startMockYamaha({ host = "127.0.0.1", port, model = "TF5", log = () => 
 			if (address === "scene_b") return send(client, `ERROR sscurrent_ex scene_b InvalidArgument`);
 			return send(client, `OK sscurrent_ex ${address} ${scene}`);
 		}
-		if (command === "ssinfo_ex") return send(client, `OK ssinfo_ex ${address} ${x} "${SCENE_NAMES[Number(x)] ?? ""}" ""`);
+		// Fields after the number, as Companion reads them: text value, scene name, comment.
+		if (command === "ssinfo_ex") return send(client, `OK ssinfo_ex ${address} ${x} "" "${SCENE_NAMES[Number(x)] ?? ""}" ""`);
+		if (command === "devstatus") return send(client, `OK devstatus ${address} "normal"`);
 		const current = read(address, Number(x), Number(y));
 		if (current === undefined) return send(client, `ERROR ${command} ${address} ${x} ${y} UnknownAddress`);
 		if (command === "get") return send(client, `OK get ${address} ${x} ${y} ${format(current)}`);

@@ -96,6 +96,10 @@ test("the WING driver loads names and bus modes, reads and writes sends and foll
     // A scene recall makes known sends out of date.
     mock.change("/$ctl/lib/$actidx", 2);
     await waitFor(() => find("sendsChanged"), "the scene recall");
+    await waitFor(() => find("scene", entry => entry[2] === "Sunday Service"), "the scene name from its path");
+    // 0 means no scene is loaded.
+    mock.change("/$ctl/lib/$actidx", 0);
+    await waitFor(() => find("scene", entry => entry[1] === null), "no scene");
 
     // Switching a bus to stereo reads the console again.
     log.length = 0;

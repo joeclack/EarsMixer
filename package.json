@@ -5,7 +5,7 @@
         "node": ">=22.13.0"
     },
     "version": "2.24.1",
-    "description": "A server that allows web clients and other external devices to control their own mix for DiGiCo sound desks.",
+    "description": "A server that lets musicians control their own monitor mix from their phones, for DiGiCo, Behringer, Midas, Allen & Heath, Yamaha and Soundcraft desks.",
     "author": "Marc Castles",
     "homepage": "https://github.com/joeclack/EarsMixer",
     "repository": {
@@ -17,6 +17,12 @@
         "dev": "node tools/dev.cjs",
         "test": "node --test \"test/**/*.test.js\"",
         "mock-desk": "node tools/mock-desk.js",
+        "mock-x32": "node tools/mock-x32.js",
+        "mock-sq": "node tools/mock-sq.js",
+        "mock-yamaha": "node tools/mock-yamaha.js",
+        "mock-qu": "node tools/mock-qu.js",
+        "mock-wing": "node tools/mock-wing.js",
+        "mock-soundcraft": "node tools/mock-soundcraft.js",
         "build:js": "esbuild web/mixer.js --minify --outfile=web/mixer.min.js",
         "build:css": "esbuild web/mixer.css --minify --outfile=web/mixer.min.css",
         "build:admin": "esbuild admin/src/main.jsx --bundle --minify --jsx=automatic --jsx-import-source=preact --target=es2020 --outfile=web/admin.bundle.js",
@@ -33,7 +39,13 @@
         "OSC",
         "sound",
         "audio",
-        "DiGiCo"
+        "DiGiCo",
+        "Behringer",
+        "Midas",
+        "Allen & Heath",
+        "Yamaha",
+        "Soundcraft",
+        "monitor mix"
     ],
     "devDependencies": {
         "@yao-pkg/pkg": "^6.22.0",

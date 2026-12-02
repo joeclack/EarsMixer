@@ -28,17 +28,17 @@ export function rgb(colour) {
   return parts.length === 3 && parts.every(part => Number.isFinite(part) && part >= 0 && part <= 255)
     ? "rgb(" + parts.map(Math.round).join(", ") + ")" : "rgb(100, 116, 139)";
 }
-// Desk levels are in dB and pan is 0..1; convert streamed values like the server does.
+// Streamed levels are in dB and pans -1..1; convert levels to fader positions like the server does.
 export function parseLiveUpdate(message) {
-  if (!message || typeof message.address !== "string" || !Array.isArray(message.args)) return null;
-  const match = /^\/Input_Channels\/(\d+)\/Aux_Send\/(\d+)\/send_(level|pan)$/.exec(message.address);
-  const value = message.args[0];
-  if (!match || !Number.isFinite(value)) return null;
+  const send = message?.send;
+  if (!send || typeof send !== "object" || !Number.isInteger(send.channel) || !Number.isInteger(send.mix)) return null;
+  const { parameter, value } = send;
+  if ((parameter !== "level" && parameter !== "pan") || !Number.isFinite(value)) return null;
   return {
-    channel: Number(match[1]), aux: Number(match[2]), field: match[3],
-    value: match[3] === "level"
+    channel: send.channel, mix: send.mix, field: parameter,
+    value: parameter === "level"
       ? (value <= -150 ? 0 : Math.max(0, Math.min(1, Math.pow(100, (value + 90) / 100) / 100)))
-      : Math.max(-1, Math.min(1, value * 2 - 1)),
+      : Math.max(-1, Math.min(1, value)),
   };
 }
 // Merge a run of changes to the same control into one line, newest first.
@@ -46,8 +46,8 @@ export function coalesceLog(entries) {
   const result = [];
   for (const entry of entries) {
     const previous = result[result.length - 1];
-    if (previous && previous.client === entry.client && previous.type === entry.type && previous.aux === entry.aux &&
-      entry.type !== "request" && (entry.type === "aux" || previous.channel === entry.channel)) {
+    if (previous && previous.client === entry.client && previous.type === entry.type && previous.mix === entry.mix &&
+      entry.type !== "request" && (entry.type === "mix" || previous.channel === entry.channel)) {
       previous.at = entry.at; previous.to = entry.value;
       continue;
     }
@@ -56,7 +56,7 @@ export function coalesceLog(entries) {
   return result.reverse();
 }
 export function changeText(entry) {
-  if (entry.type === "aux") return entry.aux == null ? "Chose No AUX" : "Opened " + (entry.auxLabel || "AUX " + entry.aux);
+  if (entry.type === "mix") return entry.mix == null ? "Chose no mix" : "Opened " + (entry.mixLabel || "Mix " + entry.mix);
   if (entry.type === "request") return "Asked: " + entry.label + (entry.text ? " — " + entry.text : "");
   const name = entry.channelLabel || "Channel " + entry.channel;
   if (entry.type === "mute") return name + (entry.to ? " unmuted" : " muted");

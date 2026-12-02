@@ -33,8 +33,8 @@ async function waitFor(check, description, timeout = 10000) {
   }
   throw new Error(`Timed out waiting for ${description}`);
 }
-async function connect(url) {
-  const socket = new WebSocket(url);
+async function connect(url, version = 2) {
+  const socket = new WebSocket(version ? url + (url.includes("?") ? "&" : "/?") + "protocol=" + version : url);
   const messages = [];
   socket.on("message", data => messages.push(JSON.parse(data.toString())));
   await once(socket, "open");
@@ -81,13 +81,13 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     assert.equal((await fetch(publicBase + "/admin")).status, 200);
     assert(output.includes(`Demo mixer: ${publicBase}\nAdmin: ${publicBase}/admin`));
     const connection = await (await fetch(base + "/api/connection")).json();
-    assert.deepEqual(Object.keys(connection).sort(), ["name", "pinRequired", "qr", "url"]); assert.equal(connection.pinRequired, false);
+    assert.deepEqual(Object.keys(connection).sort(), ["name", "pinRequired", "protocol", "qr", "url"]); assert.equal(connection.pinRequired, false);
     assert.equal(connection.url, publicBase + "/");
     assert.match(connection.qr, /^data:image\/png;base64,/);
     const browserHeaders = { Origin: "http://localhost:8081" };
     const browserProbe = await fetch(base + "/api/connection", { headers: browserHeaders });
     assert.equal(browserProbe.headers.get("access-control-allow-origin"), "*");
-    assert.deepEqual(Object.keys(await browserProbe.json()).sort(), ["name", "pinRequired", "qr", "url"]);
+    assert.deepEqual(Object.keys(await browserProbe.json()).sort(), ["name", "pinRequired", "protocol", "qr", "url"]);
     const browserTemplates = await fetch(base + "/api/templates", { headers: browserHeaders });
     assert.equal(browserTemplates.headers.get("access-control-allow-origin"), "*");
     assert.equal(browserTemplates.status, 200);
@@ -96,23 +96,36 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     assert.equal((await (await fetch(base + "/config")).json()).desk.ip, "127.0.0.1");
     const first = await connect(publicBase.replace("http:", "ws:")); clients.push(first);
     const second = await connect(base.replace("http:", "ws:")); clients.push(second);
+    // An app from before 2.0 is told to update and is not admitted.
+    const legacy = await connect(base.replace("http:", "ws:"), 0); clients.push(legacy);
+    assert.deepEqual(legacy.config.channels, []);
+    assert.match(legacy.config.aux[0].label, /Update the EarsMixer app/);
+    legacy.socket.send(JSON.stringify({ address: "/Input_Channels/20/Aux_Send/8/send_level", args: [-40] }));
+    assert.equal(first.config.desk.type, "digico");
+    assert.deepEqual(first.config.desk.capabilities, { pan: true, mute: true });
     const localStatus = await fetch(base + "/api/local/status");
     // The development demo is not the packaged demo mode, so demo is false.
     assert.deepEqual(await localStatus.json(), { desk: { connected: true, address: "127.0.0.1" }, devices: 2, demo: false });
     assert.equal((await fetch(base + "/api/local/status", { headers: browserHeaders })).status, 404);
     assert.equal((await fetch(publicBase + "/api/local/status")).status, 404);
     assert.equal(first.config.channels.length, 20);
-    assert.equal(first.config.aux.length, 8);
-    assert(first.config.aux.some(aux => aux.stereo));
+    assert.equal(first.config.mixes.length, 8);
+    assert(first.config.mixes.some(mix => mix.stereo));
+    // The desk's address for channel 20's send to AUX 8; clients use channel and mix numbers.
     const level = "/Input_Channels/20/Aux_Send/8/send_level";
-    const pan = "/Input_Channels/20/Aux_Send/8/send_pan";
-    first.socket.send(JSON.stringify({ address: level + "/?", args: [] }));
-    const initial = await waitFor(() => first.messages.find(message => message.address === level), "send level query");
-    assert.equal(initial.args[0], -12);
-    first.socket.send(JSON.stringify({ address: pan + "/?", args: [] }));
-    assert.equal((await waitFor(() => first.messages.find(message => message.address === pan), "pan query")).args[0], 0.5);
-    first.socket.send(JSON.stringify({ address: level, args: [-6] }));
-    await waitFor(() => second.messages.find(message => message.address === level && message.args[0] === -6), "second client update");
+    const get = (client, parameter = "level") => client.socket.send(JSON.stringify({ get: { channel: 20, mix: 8, parameter } }));
+    const set = (client, value, parameter = "level") => client.socket.send(JSON.stringify({ set: { channel: 20, mix: 8, parameter, value } }));
+    const sent = (client, parameter = "level", value, from = 0) => client.messages.slice(from).find(message => message.send?.channel === 20 &&
+      message.send.mix === 8 && message.send.parameter === parameter && (value === undefined || message.send.value === value));
+    get(first);
+    const initial = await waitFor(() => sent(first), "send level query");
+    assert.equal(initial.send.value, -12);
+    get(first, "pan");
+    assert.equal((await waitFor(() => sent(first, "pan"), "pan query")).send.value, 0, "the desk's centre pan is 0");
+    get(first, "on");
+    assert.equal((await waitFor(() => sent(first, "on"), "mute query")).send.value, true);
+    set(first, -6);
+    await waitFor(() => sent(second, "level", -6), "second client update");
     // Query the mock directly: this proves the write reached UDP, not just the server cache.
     probe = new osc.UDPPort({ localAddress: "127.0.0.1", localPort: 0 });
     probe.open(); await once(probe, "ready");
@@ -128,23 +141,23 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
     const status = async session => {
-      const response = await request("/api/admin/status?aux=8", "GET", undefined, session);
+      const response = await request("/api/admin/status?mix=8", "GET", undefined, session);
       assert.equal(response.status, 200);
       return response.json();
     };
     const expectedSliderAtMinus6 = 0.47863009232263826;
     first.socket.send(JSON.stringify({ username: "  Lead   singer  " }));
     second.socket.send(JSON.stringify({ username: "Drummer" }));
-    second.socket.send(JSON.stringify({ selectedAux: 1 }));
+    second.socket.send(JSON.stringify({ selectedMix: 1 }));
     const third = await connect(base.replace("http:", "ws:")); clients.push(third);
     third.socket.send(JSON.stringify({ username: "Guitarist" }));
-    third.socket.send(JSON.stringify({ selectedAux: 8 }));
+    third.socket.send(JSON.stringify({ selectedMix: 8 }));
     const observer = await connect(base.replace("http:", "ws:") + "/?role=observer"); clients.push(observer);
     let dashboard = await waitFor(async () => {
       const result = await status();
-      return result.clients.length === 3 && result.clients.some(client => client.username === "Lead singer" && client.aux === 8)
-        && result.clients.some(client => client.username === "Drummer" && client.aux === 1)
-        && result.clients.some(client => client.username === "Guitarist" && client.aux === 8) ? result : null;
+      return result.clients.length === 3 && result.clients.some(client => client.username === "Lead singer" && client.mix === 8)
+        && result.clients.some(client => client.username === "Drummer" && client.mix === 1)
+        && result.clients.some(client => client.username === "Guitarist" && client.mix === 8) ? result : null;
     }, "client identity and selected mixes");
     const presence = client => client.messages.filter(message => message.presence).at(-1)?.presence;
     await waitFor(() => presence(first)?.peers.some(peer => peer.nickname === "Guitarist"), "same AUX presence");
@@ -155,22 +168,22 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     assert.deepEqual(Object.keys(presence(first).peers[0]).sort(), ["id", "nickname"]);
     third.socket.send(JSON.stringify({ username: "New nickname" }));
     await waitFor(() => presence(first)?.peers[0]?.nickname === "New nickname", "nickname presence update");
-    third.socket.send(JSON.stringify({ selectedAux: 1 }));
+    third.socket.send(JSON.stringify({ selectedMix: 1 }));
     await waitFor(() => presence(first)?.peers.length === 0 && presence(second)?.peers[0]?.nickname === "New nickname", "AUX move presence");
     third.socket.send(JSON.stringify({ username: "Guitarist" }));
-    third.socket.send(JSON.stringify({ selectedAux: 8 }));
+    third.socket.send(JSON.stringify({ selectedMix: 8 }));
     await waitFor(() => presence(first)?.peers[0]?.nickname === "Guitarist" && presence(second)?.peers.length === 0, "presence after AUX return");
     const visitor = await connect(base.replace("http:", "ws:")); clients.push(visitor);
     visitor.socket.send(JSON.stringify({ username: "Visitor" }));
-    visitor.socket.send(JSON.stringify({ selectedAux: 8 }));
+    visitor.socket.send(JSON.stringify({ selectedMix: 8 }));
     await waitFor(() => presence(first)?.peers.length === 2, "new peer joins");
     visitor.socket.close();
     await waitFor(() => presence(first)?.peers.length === 1, "peer leaves");
     // Choosing No AUX leaves the mix: others stop seeing the phone and it has no mix on the dashboard.
-    third.socket.send(JSON.stringify({ selectedAux: null }));
-    await waitFor(() => presence(first)?.peers.length === 0 && presence(third)?.aux === null, "No AUX leaves the mix");
-    await waitFor(async () => (await status()).clients.some(client => client.username === "Guitarist" && client.aux === null), "No AUX on the dashboard");
-    third.socket.send(JSON.stringify({ selectedAux: 8 }));
+    third.socket.send(JSON.stringify({ selectedMix: null }));
+    await waitFor(() => presence(first)?.peers.length === 0 && presence(third)?.mix === null, "No AUX leaves the mix");
+    await waitFor(async () => (await status()).clients.some(client => client.username === "Guitarist" && client.mix === null), "No AUX on the dashboard");
+    third.socket.send(JSON.stringify({ selectedMix: 8 }));
     await waitFor(() => presence(first)?.peers.length === 1, "presence after leaving No AUX");
     assert.equal(dashboard.connections, 3, "observer sockets must not appear as mixer clients");
     assert.equal(new Set(dashboard.clients.map(client => client.id)).size, 3);
@@ -179,24 +192,24 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     assert.equal(dashboard.url, publicBase + "/");
     assert.match(dashboard.qr, /^data:image\/png;base64,/);
     assert.equal(dashboard.channels.length, 20);
-    assert.equal(dashboard.aux.length, 8);
+    assert.equal(dashboard.mixes.length, 8);
     assert.equal(dashboard.adminPasswordEnabled, false);
     const dashboardLevel = dashboard.mixLevels[8].find(channel => channel.channel === 20);
     assert(Math.abs(dashboardLevel.level - expectedSliderAtMinus6) < 0.000001);
     assert.equal(dashboardLevel.pan, 0, "native centre pan must be normalized to zero");
     const singer = dashboard.clients.find(client => client.username === "Lead singer");
-    assert(singer.log.some(entry => entry.type === "level" && entry.aux === 8 && entry.channel === 20
+    assert(singer.log.some(entry => entry.type === "level" && entry.mix === 8 && entry.channel === 20
       && Math.abs(entry.value - expectedSliderAtMinus6) < 0.000001 && entry.previousValue < entry.value));
-    assert(singer.log.some(entry => entry.type === "aux" && entry.aux === 8));
+    assert(singer.log.some(entry => entry.type === "mix" && entry.mix === 8));
     assert(Math.abs(singer.levels.find(channel => channel.channel === 20).level - expectedSliderAtMinus6) < 0.000001);
 
     // A write must reach another client on AUX 8 without reaching a client on AUX 1.
     const secondMessageCount = second.messages.length;
-    first.socket.send(JSON.stringify({ address: level, args: [-5] }));
-    await waitFor(() => third.messages.find(message => message.address === level && message.args[0] === -5), "same-AUX update");
-    await waitFor(() => observer.messages.find(message => message.address === level && message.args[0] === -5), "live admin observer update");
+    set(first, -5);
+    await waitFor(() => sent(third, "level", -5), "same-AUX update");
+    await waitFor(() => sent(observer, "level", -5), "live admin observer update");
     await new Promise(resolve => setTimeout(resolve, 100));
-    assert(!second.messages.slice(secondMessageCount).some(message => message.address === level && message.args[0] === -5),
+    assert(!second.messages.slice(secondMessageCount).some(message => message.send?.parameter === "level" && message.send.value === -5),
       "clients viewing another AUX must not receive this send update");
     second.socket.close();
     dashboard = await waitFor(async () => {
@@ -205,7 +218,7 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     }, "disconnected client history");
     const drummer = dashboard.disconnectedClients.find(client => client.username === "Drummer");
     assert(Number.isFinite(drummer.disconnectedAt));
-    assert.equal(drummer.aux, 1);
+    assert.equal(drummer.mix, 1);
 
     const templateConfig = { selectedAux: 8, channelOrder: [20, 3, 1],
       favouritesByAux: { "8": { channels: [20, 1], enabled: true } }, view: "grid" };
@@ -222,7 +235,7 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     assert((await (await request("/api/templates")).json()).templates.some(entry => entry.id === template.id));
 
     // Enable protection through the real running backend, then verify both dashboards
-    // and native v2 settings/preset APIs use the same session cookie.
+    // and native settings APIs use the same session cookie.
     const password = "demo-admin-password";
     response = await request("/api/admin/password", "PUT", { password });
     const trayConnection = await fetch(base + "/api/connection");
@@ -232,7 +245,7 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     assert.equal(response.status, 200);
     assert.match(response.headers.get("set-cookie"), /HttpOnly/);
     const setupSession = response.headers.get("set-cookie").split(";")[0];
-    for (const route of ["/api/admin/status", "/config", "/aux", "/channels", "/api/presets"]) {
+    for (const route of ["/api/admin/status", "/config", "/aux", "/channels"]) {
       assert.equal((await request(route)).status, 401, route);
     }
     for (const route of ["/admin", "/admin.html", "/desk-settings.html"]) {
@@ -242,9 +255,6 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     }
     assert.equal((await request("/api/admin/templates", "PUT", { name: "Unauthenticated", config: templateConfig })).status, 401);
     assert.equal((await request("/api/admin/mixer-url", "PUT", { url: "ears.glow.uk" })).status, 401);
-    assert.equal((await request("/api/presets/save-current-state", "POST", { name: "Unauthenticated" })).status, 401);
-    assert.equal((await request("/api/presets/example/load", "POST", {})).status, 401);
-    assert.equal((await request("/api/presets/example", "DELETE", {})).status, 401);
     assert.equal((await fetch(base + "/admin", { method: "POST", redirect: "manual",
       headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: base }, body: "server_port=9999" })).status, 302);
     assert.equal(await fs.readFile(path.join(directory, "global.json"), "utf8"), publicConfig,
@@ -280,7 +290,15 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
       body: new URLSearchParams({ server_port: String(webPort), osc_port: String(oscPort),
         desk_ip: "127.0.0.1", desk_port: String(deskPort), ...overrides }),
     });
-    for (const invalid of [{ server_port: "-1" }, { osc_port: "70000" }, { desk_port: "0" }, { osc_port: "" }, { desk_ip: " " }, { server_name: "x".repeat(64) }]) {
+    // Settings from before 2.0 have no desk type and are a DiGiCo desk. The picker offers real desks only.
+    assert.equal((await (await fetch(base + "/config")).json()).desk.type, "digico");
+    const desks = await (await fetch(base + "/api/admin/desks")).json();
+    assert(desks.some(desk => desk.id === "digico" && desk.mixesLabel === "AUX mixes" && desk.fields.receivePort));
+    assert(!desks.some(desk => desk.id === "demo"), "the demo desk is only for demo mode");
+    assert(!desks.some(desk => desk.id === "qu" || desk.id === "soundcraft"), "untested drivers are hidden");
+    assert(desks.find(desk => desk.id === "digico").beta === false && desks.find(desk => desk.id === "x32").beta === true);
+    for (const invalid of [{ server_port: "-1" }, { osc_port: "70000" }, { desk_port: "0" }, { osc_port: "" }, { desk_ip: " " }, { server_name: "x".repeat(64) },
+      { desk_type: "unknown" }, { desk_type: "demo" }]) {
       assert.equal((await saveSettings(invalid)).status, 400, JSON.stringify(invalid));
       assert.equal(await fs.readFile(path.join(directory, "global.json"), "utf8"), publicConfig,
         "invalid settings must not overwrite working saved configuration");
@@ -295,18 +313,19 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     dashboard = await status();
     assert.equal(dashboard.loaded, false);
     assert.deepEqual(dashboard.channels, []);
-    assert.deepEqual(dashboard.aux, []);
+    assert.deepEqual(dashboard.mixes, []);
     assert.deepEqual(dashboard.mixLevels, {});
     assert.equal((await saveSettings({ desk_ip: "127.0.0.1", server_name: "  Monitor   World " })).status, 200);
     assert.equal((await (await fetch(base + "/api/connection")).json()).name, "Monitor World");
     assert.equal((await saveSettings({ desk_ip: "127.0.0.1" })).status, 200, "a save without the field keeps the name");
+    assert.equal(JSON.parse(await fs.readFile(path.join(directory, "global.json"), "utf8")).desk.type, "digico", "saving records the desk type");
     assert.equal((await (await fetch(base + "/api/connection")).json()).name, "Monitor World");
     await waitFor(async () => (await status()).loaded, "discovery after same-port OSC restart");
     const reconnected = await connect(base.replace("http:", "ws:")); clients.push(reconnected);
     assert.equal(reconnected.config.channels.length, 20);
-    reconnected.socket.send(JSON.stringify({ selectedAux: 8 }));
-    reconnected.socket.send(JSON.stringify({ address: level + "/?", args: [] }));
-    assert.equal((await waitFor(() => reconnected.messages.find(message => message.address === level), "restored desk value")).args[0], -5);
+    reconnected.socket.send(JSON.stringify({ selectedMix: 8 }));
+    get(reconnected);
+    assert.equal((await waitFor(() => sent(reconnected), "restored desk value")).send.value, -5);
 
     const setMockLevel = async value => {
       probe.send({ address: level, args: [value] }, "127.0.0.1", deskPort);
@@ -319,9 +338,9 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     await setMockLevel(-9);
     const beforeSnapshot = reconnected.messages.length;
     probe.send({ address: "/Snapshots/Current_Snapshot", args: [2] }, "127.0.0.1", oscPort);
-    await waitFor(() => reconnected.messages.slice(beforeSnapshot).find(message => message.address === "/MixReload"), "snapshot mix invalidation");
-    reconnected.socket.send(JSON.stringify({ address: level + "/?", args: [] }));
-    assert.equal((await waitFor(() => reconnected.messages.slice(beforeSnapshot).find(message => message.address === level), "fresh snapshot value")).args[0], -9);
+    await waitFor(() => reconnected.messages.slice(beforeSnapshot).find(message => message.mixReload === true), "snapshot mix invalidation");
+    get(reconnected);
+    assert.equal((await waitFor(() => sent(reconnected, "level", undefined, beforeSnapshot), "fresh snapshot value")).send.value, -9);
 
     // A native session reload closes old clients, re-discovers metadata and clears
     // sends so the next connection receives the desk's newly changed value.
@@ -333,9 +352,9 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     await waitFor(() => output.split("Webmixer ready to use.").length > readinessCount, "session metadata rediscovery");
     const afterSession = await connect(base.replace("http:", "ws:")); clients.push(afterSession);
     assert.equal(afterSession.config.channels.length, 20);
-    assert.equal(afterSession.config.aux.length, 8);
-    afterSession.socket.send(JSON.stringify({ address: level + "/?", args: [] }));
-    assert.equal((await waitFor(() => afterSession.messages.find(message => message.address === level), "fresh session value")).args[0], -8);
+    assert.equal(afterSession.config.mixes.length, 8);
+    get(afterSession);
+    assert.equal((await waitFor(() => sent(afterSession), "fresh session value")).send.value, -8);
 
     // Custom URLs change only advertised links and QR codes, preserving the listener and desk settings.
     const globalPath = path.join(directory, "global.json");
@@ -355,11 +374,11 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     assert.equal(customConnection.url, "http://ears.glow.uk/");
     assert.equal(customConnection.qr, await QRCode.toDataURL(customConnection.url, { width: 320, margin: 2 }));
     assert.equal((await status()).customMixerUrl, "http://ears.glow.uk");
-    assert.deepEqual(await (await request("/api/connection")).json(), { url: customConnection.url, qr: customConnection.qr, name: "Monitor World", pinRequired: false });
+    assert.deepEqual(await (await request("/api/connection")).json(), { url: customConnection.url, qr: customConnection.qr, name: "Monitor World", pinRequired: false, protocol: 2 });
     const savedWithCustomUrl = JSON.parse(await fs.readFile(globalPath, "utf8"));
     assert.equal(savedWithCustomUrl.server.publicUrl, "http://ears.glow.uk");
     assert.equal(savedWithCustomUrl.server.port, webPort);
-    assert.deepEqual(savedWithCustomUrl.desk, { ip: "127.0.0.1", port: deskPort });
+    assert.deepEqual(savedWithCustomUrl.desk, { type: "digico", ip: "127.0.0.1", port: deskPort });
 
     const exited = once(child, "exit");
     child.send({ type: "stop" });
@@ -369,7 +388,7 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     await waitFor(() => output.includes("Webmixer ready to use."), "demo restart with saved custom URL");
     assert(output.includes("Demo mixer: http://ears.glow.uk"));
     assert.equal((await status()).customMixerUrl, "http://ears.glow.uk");
-    assert.deepEqual(await (await request("/api/connection")).json(), { url: customConnection.url, qr: customConnection.qr, name: "Monitor World", pinRequired: false });
+    assert.deepEqual(await (await request("/api/connection")).json(), { url: customConnection.url, qr: customConnection.qr, name: "Monitor World", pinRequired: false, protocol: 2 });
     customUrlResponse = await request("/api/admin/mixer-url", "PUT", { url: "" });
     assert.equal(customUrlResponse.status, 200);
     assert.equal((await customUrlResponse.json()).url, publicBase + "/");

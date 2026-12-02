@@ -56,8 +56,8 @@ export function System({ status, reload }) {
         <dt>Version</dt><dd className="mono">{status.version}</dd>
         <dt>Mixer link</dt><dd className="mono wrap">{status.url}</dd>
         <dt>Desk</dt><dd>{status.loaded ? "Connected" : "Waiting for desk"}</dd>
-        <dt>Snapshot</dt><dd>{status.snapshot || "—"}</dd>
-        <dt>Shown</dt><dd>{status.aux.length} AUX mixes, {status.channels.length} channels</dd>
+        <dt>Scene</dt><dd>{status.scene || "—"}</dd>
+        <dt>Shown</dt><dd>{status.mixes.length} mixes, {status.channels.length} channels</dd>
       </dl>
     </Panel>
   </div>;

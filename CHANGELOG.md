@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+## 2.0.0
+
+Product version: **2.0.0**. Node package version: **2.24.1**.
+
+EarsMixer now works with more desks than DiGiCo. Each desk is a driver, chosen in **Desk settings**. This release needs the EarsMixer 2.0 app: older apps can't connect, and the 2.0 app can't connect to older servers. Both say to update.
+
+- **External devices are removed.** The server no longer forwards level changes to other OSC devices or accepts OSC from them. Only the desk may send OSC. Saved external devices are dropped the next time desk settings are saved.
+- The server now runs the desk through a driver, so other desks can be added. DiGiCo is the first and works as before.
+- The connection information (`/api/connection`) includes the protocol version, so the 2.0 app can tell musicians when a server needs updating.
+- **Apps from before 2.0 can't connect.** The app and browser mixer use a new connection protocol that works with any desk. Older apps show "Update the EarsMixer app" instead of the mixer.
+- Demo mode runs the demo desk inside the server instead of over local network ports.
+- **Behringer X32 and Midas M32 support.** Choose the console in Desk settings and enter its IP address. Musicians get the 32 inputs, 8 aux inputs and 8 FX returns, and the 16 mix buses as their mixes. Linked buses are one stereo mix.
+- **Behringer WING support.** Choose the WING in Desk settings and enter its address. The WING sends live changes to one OSC app at a time.
+- **Desks not yet tested on hardware are marked Beta** in the desk picker: X32/M32, X Air/MR, WING, SQ and Yamaha. Drivers for the Allen & Heath Qu and Soundcraft Ui are included but hidden until they've been tested.
+- **Yamaha TF, DM3 and CL/QL support.** Choose Yamaha in Desk settings and enter the console's address. EarsMixer reads the model and sizes the mixer to match, with channel and mix names from the console.
+- **Allen & Heath SQ support** (SQ-5, SQ-6, SQ-7). Enter the SQ's address and MIDI channel in Desk settings. Musicians get inputs 1–48 and FX returns 1–8, with Aux 1–12 as their mixes. The SQ doesn't share names over MIDI, so name channels and mixes in Desk settings and EarsMixer keeps them.
+- **Behringer X Air and Midas MR support** (XR12, XR16, XR18, X18, MR12, MR18). Musicians get the inputs, the aux return and the FX returns, and the buses as their mixes. Per-send mute and pan aren't available on these mixers yet.
+- **Desk settings** has a desk picker. It shows only the connection settings that desk needs, with where to turn on remote control, and calls the mixes what the desk calls them. Existing settings are a DiGiCo desk.
+- **Presets are removed** from the desk settings. Use templates for saved layouts. An existing `presets.json` is left where it is but ignored.
+
 ## 1.22.2 — 2026-11-28
 
 Product version: **1.22.2**. Node package version: **2.24.1**.

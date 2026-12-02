@@ -16,8 +16,21 @@ test("the desk settings form is read for desks of any size", () => {
   assert.deepEqual(layout.channels[0], { enabled: true, displayOrder: 256, title: "", colour: "", icon: "/images/icons/vocal.svg" });
   assert.equal(layout.channels[1].enabled, false);
   assert.deepEqual(layout.auxes[1], { enabled: true, colour: "#336699", icon: "" });
-  assert.deepEqual(layout.auxNames, ["Drums", "Bass"]);
+  assert.deepEqual(layout.auxNames, [{ mix: 1, name: "Drums" }, { mix: 2, name: "Bass" }]);
   assert.equal(layout.channelNames[255], "Ch 256");
+});
+
+test("mix rows carry their numbers, which can skip, and other mixes keep their settings", () => {
+  // An X32 with buses 7-8 linked lists mix 7 and then mix 9.
+  const body = { ...form([], ["Vox", "Keys"]), auxNumber: ["7", "9"], auxEnabled: ["false", "true"] };
+  const saved = [{ enabled: true, colour: "#111111", icon: "" }];
+  const layout = readDeskLayout(body, [], saved);
+  assert.deepEqual(layout.auxes[0], saved[0]);
+  assert.equal(layout.auxes[7], null, "bus 8 is half of a linked pair and has no settings of its own");
+  assert.equal(layout.auxes[6].enabled, false);
+  assert.equal(layout.auxes[8].enabled, true);
+  assert.deepEqual(layout.auxNames, [{ mix: 7, name: "Vox" }, { mix: 9, name: "Keys" }]);
+  for (const auxNumber of [["7", "7"], ["0", "9"], ["7"], ["x", "9"]]) assert.equal(readDeskLayout({ ...body, auxNumber }), null, auxNumber.join());
 });
 
 test("forms without some fields keep what they leave out", () => {

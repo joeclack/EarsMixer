@@ -1,5 +1,5 @@
 "use strict";
-// EarsMixer: bridges a DiGiCo desk (OSC) to musicians' phones (WebSocket).
+// EarsMixer: bridges a mixing desk to musicians' phones (WebSocket).
 // Start-up only; the server lives in lib/server.
 const logger = require('./lib/logging/logger.js');
 const { createAdminAuth } = require('./lib/admin-session.js');
@@ -43,5 +43,5 @@ Promise.all([createAdminAuth(), createClientAccess()]).then(([auth, access]) => 
 		}
 	});
 	web.startServer();
-	desk.startOSC();
+	desk.start();
 }).catch(error => { logger.error(error.stack || error); process.exit(1); });

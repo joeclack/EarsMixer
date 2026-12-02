@@ -1,10 +1,12 @@
 "use strict";
 
 const channelsDiv = document.getElementById("channels");
-const auxSelect = document.getElementById("aux");
+const mixSelect = document.getElementById("mixSelect");
 const panModeButton = document.getElementById("panMode");
 let panMode = false;
-const sendParameter = () => panMode ? "send_pan" : "send_level";
+// What the desk calls a mix, such as "AUX". The server sends it with the config.
+let mixLabel = "Mix";
+const sendParameter = () => panMode ? "pan" : "level";
 const setAllLevelsOffButton = document.getElementById("setAllLevelsOff");
 const editLayoutButton = document.getElementById("editLayout");
 const layoutHint = document.getElementById("layoutHint");
@@ -82,7 +84,7 @@ function setConnectionStatus(connected) {
   updateMixStatus();
 }
 
-// Native DiGiCo sends are expressed in dB; retain v2's fader curve.
+// Send levels are in dB; retain v2's fader curve.
 function sliderToDb(value) {
   if (!Number.isFinite(value) || value <= 0) return -150;
   return Math.max(-150, Math.min(10, Math.log10(Math.min(1, value) * 100) * 50 - 90));
@@ -93,17 +95,26 @@ function dbToSlider(db) {
   return Math.max(0, Math.min(1, Math.pow(100, (db + 90) / 100) / 100));
 }
 
-function sendOSC(address, args = []) {
+function sendMessage(message) {
   if (!ws || ws.readyState !== WebSocket.OPEN) return false;
-  ws.send(JSON.stringify({ address, args }));
+  ws.send(JSON.stringify(message));
   return true;
+}
+
+// The server's sends use dB for levels and -1..1 for pan; pan sliders run 0..1.
+function setSend(channel, mix, parameter, value) {
+  return sendMessage({ set: { channel: Number(channel), mix: Number(mix), parameter, value: parameter === "pan" ? value * 2 - 1 : value } });
+}
+
+function getSend(channel, mix, parameter) {
+  return sendMessage({ get: { channel: Number(channel), mix: Number(mix), parameter } });
 }
 
 function updateMixStatus() {
   setAllLevelsOffButton.disabled = !canSetAllLevelsOff();
   if (!ws || ws.readyState !== WebSocket.OPEN) { mixerStatus.textContent = "Connecting…"; return; }
   if (!mixerConfigReady) { mixerStatus.textContent = "Loading channels…"; return; }
-  if (!auxSelect.value) { mixerStatus.textContent = "No mixes enabled"; return; }
+  if (!mixSelect.value) { mixerStatus.textContent = "No mixes enabled"; return; }
   const loaded = Array.from(channelElements.values()).filter(({ slider }) => slider.dataset.ready === "true").length;
   const total = channelElements.size;
   const refreshing = Array.from(channelElements.values()).some(({ slider }) => slider.dataset.refreshing === "true");
@@ -113,8 +124,8 @@ function updateMixStatus() {
 function updateLevel(slider, level, db = null) {
   const valid = typeof level === "number" && Number.isFinite(level);
   slider.dataset.refreshing = "false";
-  if (valid) slider.dataset.valueAux = auxSelect.value;
-  else delete slider.dataset.valueAux;
+  if (valid) slider.dataset.valueMix = mixSelect.value;
+  else delete slider.dataset.valueMix;
   const value = valid ? Math.max(0, Math.min(1, level)) : (panMode ? 0.5 : 0);
   slider.value = String(value);
   slider.style.setProperty("--value", value * 100 + "%");
@@ -138,19 +149,19 @@ function updateLevel(slider, level, db = null) {
 }
 
 function canSetAllLevelsOff() {
-  return !editingLayout && ws?.readyState === WebSocket.OPEN && Boolean(auxSelect.value) && channelElements.size > 0 &&
+  return !editingLayout && ws?.readyState === WebSocket.OPEN && Boolean(mixSelect.value) && channelElements.size > 0 &&
     Array.from(channelElements.values()).every(({ slider }) => slider.dataset.ready === "true");
 }
 
 setAllLevelsOffButton.addEventListener("click", () => {
   if (!canSetAllLevelsOff()) return;
-  const aux = auxSelect.value;
-  const name = auxSelect.selectedOptions[0]?.textContent || "AUX " + aux;
+  const mix = mixSelect.value;
+  const name = mixSelect.selectedOptions[0]?.textContent || mixLabel + " " + mix;
   if (!confirm('Set all ' + channelElements.size + ' channels in “' + name + '” to off (−∞ dB)?')) return;
-  if (aux !== auxSelect.value || !canSetAllLevelsOff()) return;
+  if (mix !== mixSelect.value || !canSetAllLevelsOff()) return;
   clearPendingWrites();
   for (const { slider } of channelElements.values()) {
-    if (sendOSC("/Input_Channels/" + slider.dataset.channel + "/Aux_Send/" + aux + "/send_level", [-150])) {
+    if (setSend(slider.dataset.channel, mix, "level", -150)) {
       if (!panMode) updateLevel(slider, 0, -150);
     }
   }
@@ -167,8 +178,8 @@ function flushSlider(slider) {
   if (!pending) return;
   clearTimeout(pending.timer);
   pendingWrites.delete(slider.dataset.channel);
-  if (editingLayout || slider.dataset.ready !== "true" || pending.aux !== auxSelect.value || pending.parameter !== sendParameter()) return;
-  sendOSC("/Input_Channels/" + slider.dataset.channel + "/Aux_Send/" + pending.aux + "/" + pending.parameter, [pending.parameter === "send_pan" ? pending.value : sliderToDb(pending.value)]);
+  if (editingLayout || slider.dataset.ready !== "true" || pending.mix !== mixSelect.value || pending.parameter !== sendParameter()) return;
+  setSend(slider.dataset.channel, pending.mix, pending.parameter, pending.parameter === "pan" ? pending.value : sliderToDb(pending.value));
 }
 
 function sliderChange() {
@@ -177,7 +188,7 @@ function sliderChange() {
   updateLevel(this, value);
   let pending = pendingWrites.get(this.dataset.channel);
   if (pending) { pending.value = value; return; }
-  pending = { aux: auxSelect.value, parameter: sendParameter(), value, timer: null };
+  pending = { mix: mixSelect.value, parameter: sendParameter(), value, timer: null };
   pendingWrites.set(this.dataset.channel, pending);
   pending.timer = setTimeout(() => flushSlider(this), WRITE_INTERVAL_MS);
 }
@@ -212,7 +223,7 @@ function bindFaderHandle(slider, thumb) {
     if (travel <= 0) return;
     // Preserve the grab offset: touching either edge of the handle must not jump.
     drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, vertical, value: Number(slider.value),
-      travel, aux: auxSelect.value, parameter: sendParameter(), moved: false };
+      travel, mix: mixSelect.value, parameter: sendParameter(), moved: false };
     event.preventDefault();
     slider.classList.toggle("pointer-focused", true);
     slider.focus({ preventScroll: true });
@@ -221,7 +232,7 @@ function bindFaderHandle(slider, thumb) {
   });
   function move(event) {
     if (!drag || event.pointerId !== drag.pointerId) return;
-    if (slider.disabled || drag.aux !== auxSelect.value || drag.parameter !== sendParameter()) {
+    if (slider.disabled || drag.mix !== mixSelect.value || drag.parameter !== sendParameter()) {
       cancelDrag();
       return;
     }
@@ -254,27 +265,27 @@ function requestValues({ preserveValues = false } = {}) {
   clearPendingWrites();
   for (const { slider, readout } of channelElements.values()) {
     slider.dataset.ready = "false";
-    if (preserveValues && slider.dataset.valueAux === auxSelect.value) {
+    if (preserveValues && slider.dataset.valueMix === mixSelect.value) {
       slider.dataset.refreshing = "true";
       readout.title = "Last known level; refreshing from the desk";
       slider.setAttribute("aria-valuetext", readout.textContent + "; updating from the desk");
     } else updateLevel(slider, null);
   }
   updateLayoutInputs(); updateMixStatus();
-  if (!ws || ws.readyState !== WebSocket.OPEN || !auxSelect.value) return;
-  const aux = auxSelect.value;
+  if (!ws || ws.readyState !== WebSocket.OPEN || !mixSelect.value) return;
+  const mix = mixSelect.value;
   const responsesBefore = levelResponses;
-  ws.send(JSON.stringify({ selectedAux: Number(aux) }));
+  ws.send(JSON.stringify({ selectedMix: Number(mix) }));
   function queryMissing(attempt = 0) {
     const missing = Array.from(channelElements.values()).filter(({ slider }) => slider.dataset.ready !== "true");
     let index = 0;
     function queryNext() {
-      if (generation !== queryGeneration || aux !== auxSelect.value || !ws || ws.readyState !== WebSocket.OPEN) return;
+      if (generation !== queryGeneration || mix !== mixSelect.value || !ws || ws.readyState !== WebSocket.OPEN) return;
       // Safari freezes background pages; resumeMixer picks the queries up again when the page is shown.
       if (!pageVisible()) return;
       if (index < missing.length) {
         const slider = missing[index++].slider;
-        if (slider.dataset.ready !== "true") sendOSC("/Input_Channels/" + slider.dataset.channel + "/Aux_Send/" + aux + "/" + sendParameter() + "/?");
+        if (slider.dataset.ready !== "true") getSend(slider.dataset.channel, mix, sendParameter());
         queryTimer = setTimeout(queryNext, 12);
       } else if (attempt < 2 && Array.from(channelElements.values()).some(({ slider }) => slider.dataset.ready !== "true")) {
         queryTimer = setTimeout(() => queryMissing(attempt + 1), 1000);
@@ -305,38 +316,38 @@ function onMessage(event) {
   if (json.config) {
     mixerConfigReady = true;
     buildChannels(Array.isArray(json.config.channels) ? json.config.channels : []);
-    buildAux(Array.isArray(json.config.aux) ? json.config.aux : []);
+    mixLabel = typeof json.config.desk?.mixLabel === "string" && json.config.desk.mixLabel ? json.config.desk.mixLabel : "Mix";
+    buildMixes(Array.isArray(json.config.mixes) ? json.config.mixes : []);
     return;
   }
-  if (typeof json.address !== "string" || !Array.isArray(json.args)) return;
-  if (json.address === "/MixReload") { requestValues({ preserveValues: true }); return; }
-  const levelMatch = json.address.match(/^\/Input_Channels\/(\d+)\/Aux_Send\/(\d+)\/send_(level|pan)$/);
-  if (levelMatch) {
-    if (levelMatch[2] !== auxSelect.value || "send_" + levelMatch[3] !== sendParameter()) return;
-    const controls = channelElements.get(levelMatch[1]);
-    const db = json.args[0];
-    if (!controls || typeof db !== "number" || !Number.isFinite(db)) return;
+  if (json.mixReload) { requestValues({ preserveValues: true }); return; }
+  const send = json.send;
+  if (send && typeof send === "object") {
+    if (String(send.mix) !== mixSelect.value || send.parameter !== sendParameter()) return;
+    const controls = channelElements.get(String(send.channel));
+    const value = send.value;
+    if (!controls || typeof value !== "number" || !Number.isFinite(value)) return;
     controls.slider.dataset.ready = "true";
     levelResponses++;
-    updateLevel(controls.slider, panMode ? db : dbToSlider(db), db);
+    updateLevel(controls.slider, panMode ? (value + 1) / 2 : dbToSlider(value), value);
     setFaderDisabled(controls, editingLayout || !ws || ws.readyState !== WebSocket.OPEN);
     updateMixStatus();
     return;
   }
-  const channelMatch = json.address.match(/^\/Input_Channels\/(\d+)\/Channel_Input\/name$/);
-  if (channelMatch) {
-    const controls = channelElements.get(channelMatch[1]);
+  if (json.channelName && typeof json.channelName === "object") {
+    const controls = channelElements.get(String(json.channelName.channel));
     if (controls) {
-      const name = String(json.args[0] || "Channel " + channelMatch[1]);
+      const name = String(json.channelName.name || "Channel " + json.channelName.channel);
       controls.name.textContent = name;
       controls.name.title = name;
       controls.slider.setAttribute("aria-label", name + (panMode ? " send pan" : " send level"));
       controls.handle.setAttribute("aria-label", "Move " + name);
     }
+    return;
   }
-  const auxMatch = json.address.match(/^\/Aux_Outputs\/(\d+)\/Buss_Trim\/name$/);
-  if (auxMatch) {
-    for (const option of auxSelect.options) if (option.value === auxMatch[1]) option.textContent = String(json.args[0] || "AUX " + auxMatch[1]);
+  if (json.mixName && typeof json.mixName === "object") {
+    const mix = String(json.mixName.mix);
+    for (const option of mixSelect.options) if (option.value === mix) option.textContent = String(json.mixName.name || mixLabel + " " + mix);
   }
 }
 
@@ -345,20 +356,21 @@ function formatColour(colour) {
   return rgb ? rgb.slice(1).map(value => parseInt(value, 16)).join(", ") : "239, 68, 68";
 }
 
-function buildAux(options) {
-  options = options.filter(aux => aux.enabled !== false);
+function buildMixes(options) {
+  options = options.filter(mix => mix.enabled !== false);
+  // Saved under its pre-2.0 name, so browsers keep their mix.
   const saved = localStorage.getItem("aux");
-  auxSelect.replaceChildren();
-  for (const aux of options) {
+  mixSelect.replaceChildren();
+  for (const mix of options) {
     const option = document.createElement("option");
-    option.value = String(aux.channel);
-    option.textContent = aux.label || "AUX " + aux.channel;
-    option.dataset.colour = formatColour(aux.colour);
-    auxSelect.appendChild(option);
+    option.value = String(mix.mix);
+    option.textContent = mix.label || mixLabel + " " + mix.mix;
+    option.dataset.colour = formatColour(mix.colour);
+    mixSelect.appendChild(option);
   }
-  auxSelect.disabled = !options.length;
-  if (options.some(aux => String(aux.channel) === saved)) auxSelect.value = saved;
-  if (options.length) auxSelect.dispatchEvent(new Event("change"));
+  mixSelect.disabled = !options.length;
+  if (options.some(mix => String(mix.mix) === saved)) mixSelect.value = saved;
+  if (options.length) mixSelect.dispatchEvent(new Event("change"));
   else requestValues();
 }
 
@@ -489,9 +501,9 @@ function updateLayoutInputs() {
   for (const controls of channelElements.values()) setFaderDisabled(controls, editingLayout || !connected || controls.slider.dataset.ready !== "true");
 }
 
-auxSelect.addEventListener("change", () => {
-  localStorage.setItem("aux", auxSelect.value);
-  const option = auxSelect.selectedOptions[0];
+mixSelect.addEventListener("change", () => {
+  localStorage.setItem("aux", mixSelect.value);
+  const option = mixSelect.selectedOptions[0];
   if (option) document.body.style.setProperty("--tint", option.dataset.colour);
   updateEmptyChannels(); requestValues();
 
@@ -547,7 +559,7 @@ document.getElementById("pinForm").addEventListener("submit", async event => {
 function startWebsocket() {
   clearTimeout(reconnectTimer);
   clearTimeout(connectionTimer);
-  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host);
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/?protocol=2");
   const socket = ws;
   socket.onopen = () => { if (ws === socket) { clearTimeout(connectionTimer); setConnectionStatus(true); sendClientAuth(socket); sendDeviceNickname(socket); } };
   socket.onmessage = event => { if (ws === socket) onMessage(event); };
@@ -577,13 +589,13 @@ function pageVisible() { return document.visibilityState !== "hidden"; }
 function resumeMixer() {
   if (!pageVisible() || pinNeeded) return;
   if (!ws || ws.readyState > WebSocket.OPEN) { startWebsocket(); return; }
-  if (ws.readyState !== WebSocket.OPEN || !mixerConfigReady || !auxSelect.value || editingLayout) return;
+  if (ws.readyState !== WebSocket.OPEN || !mixerConfigReady || !mixSelect.value || editingLayout) return;
   if (!Array.from(channelElements.values()).some(({ slider }) => slider.dataset.ready !== "true")) return;
   const socket = ws, responsesBefore = levelResponses;
   // Ask only for the levels still missing; faders that have loaded stay usable.
-  const aux = auxSelect.value;
+  const mix = mixSelect.value;
   for (const { slider } of channelElements.values()) {
-    if (slider.dataset.ready !== "true") sendOSC("/Input_Channels/" + slider.dataset.channel + "/Aux_Send/" + aux + "/" + sendParameter() + "/?");
+    if (slider.dataset.ready !== "true") getSend(slider.dataset.channel, mix, sendParameter());
   }
   clearTimeout(resumeCheck);
   resumeCheck = setTimeout(() => {

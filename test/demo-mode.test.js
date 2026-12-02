@@ -35,14 +35,14 @@ test("demo settings are separate, use the real web port and leave real settings 
   const result = prepareDemo(home, realConfigDir, env);
   const demo = JSON.parse(fs.readFileSync(path.join(home, "demo", "config", "global.json"), "utf8"));
   assert.deepEqual(demo.server, { name: "EarsMixer Demo", port: 8123 });
-  assert.deepEqual(demo.desk, { ip: "127.0.0.1", port: DEMO_DESK_PORT });
+  assert.deepEqual(demo.desk, { type: "demo", ip: "127.0.0.1", port: DEMO_DESK_PORT });
   assert.deepEqual(demo.osc, { port: DEMO_OSC_PORT });
-  assert.deepEqual(demo.externalDevices, []);
+  assert.equal("externalDevices" in demo, false);
   assert.equal(env.OSC_WEBMIXER_DEMO, "1");
   assert.equal(env.OSC_WEBMIXER_CONFIG_DIR, path.join(home, "demo", "config"));
   assert.equal(env.OSC_WEBMIXER_DATA_DIR, path.join(home, "demo", "data"));
   assert.equal(env.OSC_WEBMIXER_OSC_PORT, undefined);
-  assert.equal(result.deskPort, DEMO_DESK_PORT);
+  assert.equal(result.configDir, path.join(home, "demo", "config"));
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(realConfigDir, "global.json"), "utf8")), realConfig);
 
   // A name set in the demo's admin is kept; the port still follows the real server.
@@ -95,13 +95,19 @@ test("the packaged launcher runs a full mixer against the demo desk", { timeout:
     assert.equal(status.demo, true);
     assert.equal(status.desk.address, "127.0.0.1");
 
-    const socket = new WebSocket(`ws://127.0.0.1:${webPort}/`);
+    const socket = new WebSocket(`ws://127.0.0.1:${webPort}/?protocol=2`);
     const messages = [];
     socket.on("message", data => messages.push(JSON.parse(data)));
     await once(socket, "open");
     const { config } = await waitFor(async () => messages.find(message => message.config), "the mix config");
     assert.equal(config.channels.length, 20);
-    assert.equal(config.aux.length, 8);
+    assert.equal(config.mixes.length, 8);
+    assert.equal(config.desk.type, "demo");
+    assert.equal(config.scene, "Sunday Service");
+    // The demo desk answers like a desk and keeps what musicians set.
+    const sent = value => messages.find(message => message.send?.channel === 3 && message.send.mix === 2 && (value === undefined || message.send.value === value));
+    socket.send(JSON.stringify({ get: { channel: 3, mix: 2, parameter: "level" } }));
+    assert.equal((await waitFor(async () => sent(), "a send level from the demo desk")).send.value, -12);
     socket.close();
 
     // Real settings were not modified.

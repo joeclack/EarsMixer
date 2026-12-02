@@ -1,10 +1,27 @@
 # EarsMixer
 
-A local server connecting DiGiCo SD Series and Quantum consoles to the [EarsMixer mobile app](https://github.com/joeclack/EarsMixerApp) and a browser mixer. Musicians control their AUX send levels and pan; administrators manage the console connection, channels and shared layouts.
+A local server connecting your mixing desk to the [EarsMixer mobile app](https://github.com/joeclack/EarsMixerApp) and a browser mixer. Musicians control their own monitor mix: send levels, pan and mutes. Administrators manage the desk connection, channels and shared layouts.
+
+## Supported desks
+
+Choose the desk in the admin's **Desk settings › Connection** and enter its IP address. EarsMixer talks to each desk through a driver in `lib/desk/drivers/`.
+
+| Desk | Connection | On the desk | Tested on hardware |
+| --- | --- | --- | --- |
+| DiGiCo SD Series and Quantum | OSC, UDP 9000 to the desk, 8000 back | Setup › External Control › **DiGiCo iPad**, with matching ports. S-Series isn't supported. | Yes |
+| Behringer X32 / Midas M32 | OSC, UDP 10023 | Nothing: remote control is always on | Not yet (Beta) |
+| Behringer X Air / Midas MR (XR12, XR16, XR18, X18, MR12, MR18) | OSC, UDP 10024 | Nothing. Send mute, send pan and snapshots aren't available yet | Not yet (Beta) |
+| Behringer WING, WING Compact, WING Rack | OSC, UDP 2223 | Nothing. The WING sends changes to one OSC app at a time | Not yet (Beta) |
+| Allen & Heath SQ-5, SQ-6, SQ-7 | MIDI over TCP 51325 | Set the MIDI channel in EarsMixer to match (Utility › General › MIDI) and keep NRPN Fader Law on Linear Taper. Name channels and mixes in EarsMixer: the SQ doesn't share names over MIDI | Not yet (Beta) |
+| Yamaha TF, DM3, CL, QL | Remote control protocol, TCP 49280 | Nothing | Not yet (Beta) |
+
+Drivers marked "Not yet" were built from each maker's protocol documents (or well-used open-source libraries where there are none) and tested against mock desks. The desk picker labels them **Beta**. [PLAN.md](PLAN.md) lists what to check on each real desk.
+
+There are also drivers for the Allen & Heath Qu (`qu.js`) and Soundcraft Ui (`soundcraft.js`). They're hidden from the desk picker until they've been tested on a real desk, because they're the most likely to need changes.
 
 ## Components
 
-- DiGiCo iPad-protocol OSC/UDP bridge and musician WebSocket API.
+- Desk drivers, a desk-neutral mix model and the musician WebSocket API.
 - Browser mixer and admin dashboard.
 - Bonjour/mDNS server discovery and connection QR codes.
 - Windows service, tray manager and installer.
@@ -29,7 +46,7 @@ A local server connecting DiGiCo SD Series and Quantum consoles to the [EarsMixe
 
 Settings and saved data are kept in `%ProgramData%\EarsMixer` (**Settings folder** in the Start menu). Only administrators and the service can change that folder.
 
-The server, console and musician devices need network access to one another. Configure the console's **DiGiCo iPad** external control, with matching OSC ports: server receive **8000/UDP**, console receive **9000/UDP** by default. S-Series consoles are not supported.
+The server, desk and musician devices need network access to one another. Choose the desk and enter its address in **Desk settings**; see [Supported desks](#supported-desks) for anything to set on the desk itself.
 
 The installed web server defaults to port **80**, with administration at `/admin`. Windows settings and data live in `%PROGRAMDATA%\EarsMixer`. Run a newer installer to update an existing installation.
 
@@ -59,7 +76,9 @@ npm ci
 npm run dev
 ```
 
-The network demo runs at `http://localhost:8082` with 20 mock channels and eight AUXes, using the same demo desk as the apps' demo mode ([lib/demo-desk.js](lib/demo-desk.js)). It uses isolated settings in `config/demo/` and does not connect to a console.
+The network demo runs at `http://localhost:8082` with 20 mock channels and eight AUXes, against a mock DiGiCo desk on loopback UDP ([tools/mock-digico-desk.js](tools/mock-digico-desk.js)), so it exercises the DiGiCo driver. It uses isolated settings in `config/demo/` and does not connect to a console. The packaged demo mode uses the demo desk driver ([lib/desk/drivers/demo.js](lib/desk/drivers/demo.js)) instead, which needs no network.
+
+To try the X32 driver without a console, run `npm run mock-x32` (a pretend X32 on UDP port 10023), then in the admin's Desk settings choose **Behringer X32 / Midas M32** with this computer's address. For an X Air, run `npm run mock-x32 -- --xair XR18` (port 10024) and choose **Behringer X Air / Midas MR**. For an Allen & Heath SQ, run `npm run mock-sq` (TCP port 51325, MIDI channel 1) and choose **Allen & Heath SQ**. For a Yamaha, run `npm run mock-yamaha` (a TF5 on TCP port 49280, or `-- --model DM3`) and choose **Yamaha TF / DM3 / CL / QL**. For a WING, run `npm run mock-wing` (UDP 2223). `npm run mock-qu` (TCP 51325) and `npm run mock-soundcraft` (WebSocket on port 8080) are for the hidden drivers: to try one, set `desk.type` to `qu` or `soundcraft` in the saved config.
 
 For a console-connected source deployment, configure the server and run `npm start`. Keep it running under your service/process manager. Clients use the server computer's reachable IP or configured DNS name.
 
@@ -69,7 +88,7 @@ For a console-connected source deployment, configure the server and run `npm sta
 - `npm run installer:windows` builds the Windows installer into `dist/`; requires Inno Setup 6.7+ and the Windows .NET Framework C# compiler.
 - `npm run installer:macos` builds the macOS dmg into `dist/`; run it on a Mac with the Xcode command line tools and Python 3.9 or later. The disk image window (background with a drag-to-Applications arrow, icon positions) is made with [dmgbuild](https://github.com/dmgbuild/dmgbuild), installed with pinned hashes from [macos/dmg-requirements.txt](macos/dmg-requirements.txt) into `dist/dmgbuild-venv`. The background is drawn by [macos/dmg-background.swift](macos/dmg-background.swift) and the layout is in [macos/dmg-settings.py](macos/dmg-settings.py).
 - GitHub Actions builds release installers from `main`; feature branches remain unpublished until merged. Product metadata and the release tag version come from [installer/version.inc.iss](installer/version.inc.iss).
-- Product version (Windows and macOS): **1.22.2**. Node package version: **2.24.1**, maintained in its separate upstream series.
+- Product version (Windows and macOS): **2.0.0**. Node package version: **2.24.1**, maintained in its separate upstream series.
 
 ### Cloudflare R2 installer uploads
 

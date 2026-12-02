@@ -60,14 +60,14 @@ export function useLiveLevels(mixLevels, enabled, onReload) {
     if (!enabled) return undefined;
     let socket = null, timer = null, closed = false;
     const connect = () => {
-      socket = new WebSocket((window.location.protocol === "https:" ? "wss://" : "ws://") + window.location.host + "/?role=observer");
+      socket = new WebSocket((window.location.protocol === "https:" ? "wss://" : "ws://") + window.location.host + "/?role=observer&protocol=2");
       socket.onmessage = event => {
         let message;
         try { message = JSON.parse(event.data); } catch { return; }
-        if (message?.address === "/MixReload") { reload.current?.(); return; }
+        if (message?.mixReload) { reload.current?.(); return; }
         const update = parseLiveUpdate(message);
         if (!update) return;
-        const key = update.aux + ":" + update.channel + ":" + update.field;
+        const key = update.mix + ":" + update.channel + ":" + update.field;
         setOverrides(current => ({ ...current, [key]: { value: update.value, at: Date.now() } }));
       };
       socket.onclose = () => { if (!closed) timer = setTimeout(connect, 2000); };
@@ -75,7 +75,7 @@ export function useLiveLevels(mixLevels, enabled, onReload) {
     connect();
     return () => { closed = true; clearTimeout(timer); socket?.close(); };
   }, [enabled]);
-  return useCallback((aux, entry, field) => overrides[aux + ":" + entry.channel + ":" + field]?.value ?? entry[field], [overrides]);
+  return useCallback((mix, entry, field) => overrides[mix + ":" + entry.channel + ":" + field]?.value ?? entry[field], [overrides]);
 }
 
 // Run an async action with a busy flag and a status message.

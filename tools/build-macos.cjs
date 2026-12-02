@@ -208,7 +208,7 @@ function infoPlist(version, publicKey) {
     <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
     <key>NSHumanReadableCopyright</key><string>MIT License</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>EarsMixer talks to your DiGiCo desk and to phones running the EarsMixer app on your local network.</string>
+    <string>EarsMixer talks to your mixing desk and to phones running the EarsMixer app on your local network.</string>
     <key>NSBonjourServices</key>
     <array><string>_earsmixer._tcp</string></array>
     <key>SUFeedURL</key><string>${SPARKLE_FEED}</string>

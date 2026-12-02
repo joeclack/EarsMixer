@@ -21,11 +21,8 @@ test("password setup, protected pages and native routes, sessions, and persisten
     auth.register(app);
     useTemplateRoutes(app);
     app.get("/api/admin/status", (_req, res) => res.json({ adminPasswordEnabled: auth.isEnabled() }));
-    app.get(["/config", "/aux", "/channels", "/api/presets", "/api/presets/example/download"], (_req, res) => res.json({ ok: true }));
+    app.get(["/config", "/aux", "/channels"], (_req, res) => res.json({ ok: true }));
     app.post("/admin", (req, res) => res.json({ saved: true, port: req.body.server_port }));
-    app.post("/api/presets/save-current-state", (_req, res) => res.json({ saved: true }));
-    app.post("/api/presets/example/load", (_req, res) => res.json({ loaded: true }));
-    app.delete("/api/presets/example", (_req, res) => res.json({ deleted: true }));
     app.use(express.static(path.join(__dirname, "..", "web")));
     server = await new Promise(resolve => { const listener = app.listen(0, "127.0.0.1", () => resolve(listener)); });
     base = "http://127.0.0.1:" + server.address().port;
@@ -73,17 +70,12 @@ test("password setup, protected pages and native routes, sessions, and persisten
     assert.equal((await request("/api/admin/status")).status, 401);
     assert.equal((await request("/api/admin/status", "GET", undefined, "osc_admin_session=forged")).status, 401);
     assert.equal((await request("/api/admin/status", "GET", undefined, firstSession)).status, 200);
-    for (const route of ["/config", "/aux", "/channels", "/api/presets", "/api/presets/example/download", "/%63onfig", "/%61pi/presets"]) {
+    for (const route of ["/config", "/aux", "/channels", "/%63onfig", "/%61ux"]) {
       assert.equal((await request(route)).status, 401, route);
       assert.equal((await request(route)).headers.get("cache-control"), "no-store", route);
     }
-    for (const route of ["/config", "/aux", "/channels", "/api/presets", "/api/presets/example/download"]) {
+    for (const route of ["/config", "/aux", "/channels"]) {
       assert.equal((await request(route, "GET", undefined, firstSession)).status, 200, route);
-    }
-    for (const [route, method] of [["/api/presets/save-current-state", "POST"], ["/api/presets/example/load", "POST"], ["/api/presets/example", "DELETE"]]) {
-      assert.equal((await request(route, method, {})).status, 401, route);
-      assert.equal((await request(route, method, {}, firstSession, { Origin: "http://other-site.example" })).status, 403, route);
-      assert.equal((await request(route, method, {}, firstSession, { Origin: base })).status, 200, route);
     }
     const form = (session, origin = base) => fetch(base + "/admin", {
       method: "POST", redirect: "manual", headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: origin, ...(session ? { Cookie: session } : {}) },

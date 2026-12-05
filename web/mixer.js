@@ -153,11 +153,21 @@ function canSetAllLevelsOff() {
     Array.from(channelElements.values()).every(({ slider }) => slider.dataset.ready === "true");
 }
 
+// Confirmed in the page: a browser can block confirm(), which would leave All off unusable.
+const allOffDialog = document.getElementById("allOffDialog");
+let allOffMix = null;
+document.getElementById("cancelAllOff").addEventListener("click", () => allOffDialog.close());
 setAllLevelsOffButton.addEventListener("click", () => {
   if (!canSetAllLevelsOff()) return;
-  const mix = mixSelect.value;
-  const name = mixSelect.selectedOptions[0]?.textContent || mixLabel + " " + mix;
-  if (!confirm('Set all ' + channelElements.size + ' channels in “' + name + '” to off (−∞ dB)?')) return;
+  allOffMix = mixSelect.value;
+  const name = mixSelect.selectedOptions[0]?.textContent || mixLabel + " " + allOffMix;
+  document.getElementById("allOffText").textContent = "All " + channelElements.size + " channels in “" + name + "” go to off (−∞ dB).";
+  allOffDialog.showModal();
+});
+document.getElementById("allOffForm").addEventListener("submit", event => {
+  event.preventDefault();
+  allOffDialog.close();
+  const mix = allOffMix;
   if (mix !== mixSelect.value || !canSetAllLevelsOff()) return;
   clearPendingWrites();
   for (const { slider } of channelElements.values()) {

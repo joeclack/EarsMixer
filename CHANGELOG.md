@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 2.1.0 — 2026-12-05
+
+Product version: **2.1.0**. Node package version: **2.25.0**.
+
+- **First-time setup.** On a new install, the admin dashboard opens a short setup instead: connect the desk, set an admin password, choose whether musicians need a PIN, then get the QR code to share. Each step saves as you go, any step can be left for later, and setup can be skipped. Existing installs and demo mode don't see it.
+- **The admin dashboard is quieter and denser.** Panels are flat with fine dividers instead of shadows, status is one line of text across the top, and colour is kept for the mixes and for warnings. The sidebar shows the server version and collapses to icons, and the choice is remembered. On phones the sections sit in a bar at the bottom of the screen.
+- **Overview is built to be glanced at from the side of the desk.** Each mix is one row in its own colour, showing who's on it, anyone who dropped off in the last 10 minutes, and its latest change. A mix that changed in the last few seconds is highlighted. Beside it, **Changes** lists what musicians are doing across all mixes, newest first. The QR code and PIN sit in a smaller panel below, and setup warnings such as a missing admin password no longer sit at the top. Select a mix to open it in Live mix.
+- If the desk isn't answering, Overview says so in a banner at the top, and **Live mix** and **Templates** leave the sidebar until it answers. A page that's already open stays put.
+- **Send levels are shown in dB**, the same as the musicians see them, in Live mix and in change history. Live mix shows them on segmented meters with a tick at 0 dB.
+- **Confirmations are shown in the page** instead of the browser's own pop-up, in the dashboard and for **All off** in the browser mixer. A browser can block its pop-ups, which made those actions impossible to complete. Destructive actions start on Cancel.
+- Apps from before 2.0 still ask musicians to update, and now also show the browser mixer's address for anyone who can't update yet.
+- Mix colours show again in the dashboard. They had stopped appearing after the switch from AUX to mix names.
+
 ## 2.0.0
 
 Product version: **2.0.0**. Node package version: **2.24.1**.

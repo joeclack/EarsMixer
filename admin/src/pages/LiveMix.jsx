@@ -1,12 +1,12 @@
 import { useState } from "preact/hooks";
 import { useLiveLevels } from "../hooks.js";
-import { activity, changeText, clientName, clock, levelNumber, levelText, panText, rgb } from "../format.mjs";
+import { activity, changeText, clientName, clock, dbText, levelNumber, panText, rgb, UNITY } from "../format.mjs";
 import { MixLabel, Empty, Panel, Table, Tag } from "../ui.jsx";
 
-function Bar({ value, colour, tall }) {
-  const number = levelNumber(value);
-  return <span className={"bar" + (tall ? " bar-tall" : "")}>
-    <span style={{ width: (number || 0) + "%", background: number ? colour : "transparent" }}></span>
+// A segmented meter lit up to the send level, with a tick where 0 dB sits.
+function Meter({ value, tall }) {
+  return <span className={"meter" + (tall ? " meter-tall" : "")} style={{ "--level": (levelNumber(value) || 0) + "%", "--unity": UNITY * 100 + "%" }}>
+    <span className="meter-track"></span><span className="meter-unity"></span>
   </span>;
 }
 
@@ -20,14 +20,14 @@ export function LiveMix({ status, selectedMix, onSelect, reload }) {
   const detail = levels(selected);
   const log = activity(status, 200).filter(entry => entry.mix === selected.mix).slice(0, 12);
   return <div className="row">
-    <Panel title="Send matrix" flush className="grow-3" actions={<span className="muted small">Levels 0–100 · select a mix to inspect</span>}>
+    <Panel title="Send matrix" flush className="grow-3" meta="dB">
       <div className="table-scroll">
         <table className="matrix" style={{ minWidth: 220 + status.mixes.length * 110 + "px" }}>
           <thead><tr>
             <th scope="col" className="sticky">Channel</th>
-            {status.mixes.map(mix => <th scope="col" key={mix.mix} className={mix === selected ? "selected" : ""}>
+            {status.mixes.map(mix => <th scope="col" key={mix.mix} className={mix === selected ? "selected" : ""} style={{ "--mix": rgb(mix.colour) }}>
               <button type="button" className="matrix-aux" aria-pressed={mix === selected ? "true" : "false"} onClick={() => onSelect(mix.mix)}>
-                <MixLabel label={mix.label} colour={mix.colour} />
+                <span>{mix.label}</span>
                 <span className="muted small">{people(mix).map(clientName).join(", ") || "No one"}</span>
               </button>
             </th>)}
@@ -37,8 +37,8 @@ export function LiveMix({ status, selectedMix, onSelect, reload }) {
             {status.mixes.map(mix => {
               const entry = levels(mix).find(item => item.channel === channel.channel);
               const value = entry ? read(mix.mix, entry, "level") : null;
-              return <td key={mix.mix} className={mix === selected ? "selected" : ""}>
-                <span className="cell"><Bar value={value} colour={rgb(mix.colour)} /><span className={"cell-value" + (levelNumber(value) ? "" : " muted")}>{levelText(value)}</span></span>
+              return <td key={mix.mix} className={mix === selected ? "selected" : ""} style={{ "--mix": rgb(mix.colour) }}>
+                <span className="cell"><Meter value={value} /><span className={"cell-value" + (levelNumber(value) ? "" : " muted")}>{dbText(value)}</span></span>
               </td>;
             })}
           </tr>)}</tbody>
@@ -46,16 +46,16 @@ export function LiveMix({ status, selectedMix, onSelect, reload }) {
       </div>
     </Panel>
     <div className="column grow-1">
-      <Panel title="Selected mix" meta="live" flush>
+      <Panel title="Selected mix" meta="live" flush className="selected-mix">
         <div className="selected-head">
           <MixLabel label={selected.label} colour={selected.colour} />
           <Tag>{selected.stereo ? "Stereo" : "Mono"}</Tag>
           <span className="muted small">{people(selected).map(clientName).join(", ") || "No one connected"}</span>
         </div>
-        <ul className="strips">
+        <ul className="strips" style={{ "--mix": rgb(selected.colour) }}>
           {(showAll ? detail : detail.slice(0, 8)).map(entry => <li key={entry.channel}>
-            <span className="strip-main"><span className="strip-name">{entry.label}</span><Bar tall value={read(selected.mix, entry, "level")} colour={rgb(selected.colour)} /></span>
-            <span className="mono strip-value">{levelText(read(selected.mix, entry, "level"))}</span>
+            <span className="strip-main"><span className="strip-name">{entry.label}</span><Meter tall value={read(selected.mix, entry, "level")} /></span>
+            <span className="mono strip-value">{dbText(read(selected.mix, entry, "level"))}</span>
             <span className="mono muted strip-pan">{selected.stereo ? panText(read(selected.mix, entry, "pan")) : ""}</span>
           </li>)}
         </ul>

@@ -6,6 +6,21 @@ export function levelText(level) {
   const value = levelNumber(level);
   return value === null ? "—" : value === 0 ? "off" : String(value);
 }
+// The send level in dB, using the browser mixer's fader curve. Off is -Infinity.
+export function levelDb(level) {
+  if (!Number.isFinite(level)) return null;
+  if (level <= 0) return -Infinity;
+  return Math.max(-150, Math.min(10, Math.log10(Math.min(1, level) * 100) * 50 - 90));
+}
+export function dbText(level) {
+  const db = levelDb(level);
+  if (db === null) return "—";
+  if (db <= -150) return "−∞";
+  const rounded = Number(db.toFixed(1));
+  return (rounded > 0 ? "+" : rounded < 0 ? "−" : "") + Math.abs(rounded);
+}
+// Where 0 dB sits on a fader, as a fraction of its travel.
+export const UNITY = Math.pow(100, 0.9) / 100;
 export function panText(pan) {
   if (!Number.isFinite(pan)) return "";
   const amount = Math.round(Math.abs(pan) * 100);
@@ -60,9 +75,10 @@ export function changeText(entry) {
   if (entry.type === "request") return "Asked: " + entry.label + (entry.text ? " — " + entry.text : "");
   const name = entry.channelLabel || "Channel " + entry.channel;
   if (entry.type === "mute") return name + (entry.to ? " unmuted" : " muted");
-  const show = entry.type === "level" ? levelText : value => panText(value) || "C";
+  const show = entry.type === "level" ? dbText : value => panText(value) || "C";
   const changed = entry.from !== null && Math.abs(entry.from - entry.to) > 0.005;
-  return name + (entry.type === "pan" ? " pan " : " ") + (changed ? show(entry.from) + " → " + show(entry.to) : show(entry.to));
+  const unit = entry.type === "level" && dbText(entry.to) !== "−∞" ? " dB" : "";
+  return name + (entry.type === "pan" ? " pan " : " ") + (changed ? show(entry.from) + " → " + show(entry.to) : show(entry.to)) + unit;
 }
 // Every client's log as one list, newest first.
 export function activity(status, limit = 30) {

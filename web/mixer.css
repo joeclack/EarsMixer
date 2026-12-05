@@ -150,7 +150,9 @@ body.phone-controls #channelsWrap { padding-bottom: calc(88px + env(safe-area-in
 .settings-section button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; max-width: 100%; padding: 8px 12px; border: 1px solid #52627c; border-radius: 7px; color: #eef2f8; background: #303b4d; font-size: 13px; }
 #nicknameLabel { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.dialog-actions #skipNickname { background: #252a33; border-color: #444b57; }
+.dialog-actions #skipNickname, .dialog-actions #cancelAllOff { background: #252a33; border-color: #444b57; }
+#allOffForm .dialog-actions { justify-content: flex-end; }
+#confirmAllOff { border-color: #8a4a44; background: #5a2e2a; }
 
 /* A centre mark keeps left/right pan distinct from send levels. */
 .pan-mode .fader::-webkit-slider-runnable-track { background: linear-gradient(to right, #373e49 calc(50% - 1px), #aeb7c5 calc(50% - 1px), #aeb7c5 calc(50% + 1px), #373e49 calc(50% + 1px)); }

@@ -100,6 +100,8 @@ test("offline v2: discovery, scoped clients, dashboard, templates, admin session
     const legacy = await connect(base.replace("http:", "ws:"), 0); clients.push(legacy);
     assert.deepEqual(legacy.config.channels, []);
     assert.match(legacy.config.aux[0].label, /Update the EarsMixer app/);
+    // Musicians who can't update are pointed to the browser mixer.
+    assert.match(legacy.config.aux[1].label, /^Can't update\? Open http:\/\/\S+ in a web browser$/);
     legacy.socket.send(JSON.stringify({ address: "/Input_Channels/20/Aux_Send/8/send_level", args: [-40] }));
     assert.equal(first.config.desk.type, "digico");
     assert.deepEqual(first.config.desk.capabilities, { pan: true, mute: true });

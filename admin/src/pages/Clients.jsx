@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { useAction } from "../hooks.js";
 import { activity, ago, changeText, clock } from "../format.mjs";
-import { MixLabel, Button, Empty, Message, Panel, Table, Tag } from "../ui.jsx";
+import { MixLabel, Button, Empty, Message, Panel, Table, Tag, confirmAction } from "../ui.jsx";
 
 // What kind of client a device connected with, as it told the server. Older
 // apps and browsers do not say, so they show as unknown.
@@ -11,24 +11,29 @@ const clientLabel = type => clientLabels[type] || <span className="muted">Unknow
 export function Clients({ status, access, reloadAccess }) {
   const { busy, message, run, setMessage } = useAction();
   const act = (request, success) => run(async () => { await request(); await reloadAccess(); }, success);
-  const toggle = event => {
-    const enabled = event.currentTarget.checked;
-    if (enabled && !window.confirm("Require a PIN? Everyone connected now will be disconnected until they enter the PIN.")) { event.currentTarget.checked = false; return; }
+  const toggle = async event => {
+    const box = event.currentTarget;
+    const enabled = box.checked;
+    if (enabled) {
+      box.checked = false;
+      if (!await confirmAction({ title: "Require a PIN?", text: "Everyone connected now will be disconnected until they enter the PIN.", confirm: "Require PIN" })) return;
+      box.checked = true;
+    }
     void act(() => api("/api/admin/access", { method: "PUT", body: { enabled } }), enabled ? "PIN required. Share it with your musicians." : "PIN no longer required.");
   };
   const copy = async () => {
     try { await navigator.clipboard.writeText(access.pin); setMessage({ text: "PIN copied.", error: false }); }
     catch { setMessage({ text: "Could not copy. The PIN is " + access.pin + ".", error: true }); }
   };
-  const changePin = () => {
-    if (window.confirm("Change the PIN? Every device will be signed out and will need the new PIN.")) void act(() => api("/api/admin/access/pin", { method: "POST" }), "PIN changed. Every device was signed out.");
+  const changePin = async () => {
+    if (await confirmAction({ title: "Change the PIN?", text: "Every device will be signed out and will need the new PIN.", confirm: "Change PIN", danger: true })) void act(() => api("/api/admin/access/pin", { method: "POST" }), "PIN changed. Every device was signed out.");
   };
-  const revokeAll = () => {
-    if (window.confirm("Sign out all devices? They will need the PIN to reconnect.")) void act(() => api("/api/admin/access/revoke-all", { method: "POST" }), "All devices signed out.");
+  const revokeAll = async () => {
+    if (await confirmAction({ title: "Sign out all devices?", text: "They will need the PIN to reconnect.", confirm: "Sign out all", danger: true })) void act(() => api("/api/admin/access/revoke-all", { method: "POST" }), "All devices signed out.");
   };
-  const remove = (device, forget) => {
+  const remove = async (device, forget) => {
     const name = device.name || "this device";
-    if (forget && !window.confirm("Forget " + name + "? It will need the PIN again to connect.")) return;
+    if (forget && !await confirmAction({ title: "Forget " + name + "?", text: "It will need the PIN again to connect.", confirm: "Forget", danger: true })) return;
     void act(() => api("/api/admin/access/devices/" + encodeURIComponent(device.id) + (forget ? "?forget=1" : ""), { method: "DELETE" }),
       forget ? "Forgot " + name + "." : "Signed out " + name + ". It will need the PIN to reconnect.");
   };

@@ -19,11 +19,17 @@ test("levels, pan and streamed desk values are shown the way the dashboard expec
   assert.deepEqual([ago(1000, 3000), ago(1000, 31000), ago(1000, 601000), ago(0)], ["now", "30 s ago", "10 min ago", "never"]);
 });
 
+test("send levels read in dB on the browser mixer's fader curve", async () => {
+  const { dbText, levelDb, UNITY } = await load("format.mjs");
+  assert.deepEqual([dbText(0), dbText(UNITY), dbText(1), dbText(0.4), dbText(null)], ["−∞", "0", "+10", "−9.9", "—"]);
+  assert.ok(Math.abs(levelDb(UNITY)) < 1e-9);
+});
+
 test("a run of changes to one control becomes one log line, newest first", async () => {
   const { coalesceLog, changeText } = await load("format.mjs");
   const entry = (at, channel, value, previousValue) => ({ client: 1, at, type: "level", mix: 1, channel, channelLabel: "Ch" + channel, value, previousValue });
   const log = coalesceLog([entry(1, 1, 0.5, 0.4), entry(2, 1, 0.6, 0.5), entry(3, 2, 0.2, 0.2), { client: 1, at: 4, type: "mix", mix: 2, mixLabel: "Bass" }]);
-  assert.deepEqual(log.map(changeText), ["Opened Bass", "Ch2 20", "Ch1 40 → 60"]);
+  assert.deepEqual(log.map(changeText), ["Opened Bass", "Ch2 −24.9 dB", "Ch1 −9.9 → −1.1 dB"]);
   assert.equal(log[2].at, 2);
   assert.equal(changeText({ type: "mix", mix: null, mixLabel: null }), "Chose no mix");
 });

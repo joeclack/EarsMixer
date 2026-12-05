@@ -4,7 +4,7 @@
     "engines": {
         "node": ">=22.13.0"
     },
-    "version": "2.24.1",
+    "version": "2.25.0",
     "description": "A server that lets musicians control their own monitor mix from their phones, for DiGiCo, Behringer, Midas, Allen & Heath, Yamaha and Soundcraft desks.",
     "author": "Marc Castles",
     "homepage": "https://github.com/joeclack/EarsMixer",

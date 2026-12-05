@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import { api } from "../api.js";
 import { useAction } from "../hooks.js";
-import { Button, Message, Panel } from "../ui.jsx";
+import { Button, Message, Panel, confirmAction } from "../ui.jsx";
 
 function Password({ enabled, reload }) {
   const [current, setCurrent] = useState("");
@@ -18,7 +18,7 @@ function Password({ enabled, reload }) {
   };
   const remove = async () => {
     if (!current) { setMessage({ text: "Enter the current password to remove it.", error: true }); return; }
-    if (!window.confirm("Remove the admin password? Anyone on this network will be able to open the dashboard.")) return;
+    if (!await confirmAction({ title: "Remove the admin password?", text: "Anyone on this network will be able to open the dashboard.", confirm: "Remove password", danger: true })) return;
     const done = await run(() => api("/api/admin/password", { method: "DELETE", body: { currentPassword: current } }),
       "Password removed. The dashboard is now open to anyone on this network.");
     if (done) { clear(); await reload(); }

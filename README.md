@@ -41,7 +41,7 @@ There are also drivers for the Allen & Heath Qu (`qu.js`) and Soundcraft Ui (`so
 
 1. Download the `EarsMixer-<version>-windows-x64-setup.exe` from [Releases](https://github.com/joeclack/EarsMixer/releases/latest) and install as administrator. The runtime is included.
 2. Open the admin dashboard from the EarsMixer tray icon.
-3. Configure the console IP/ports and available channels/AUXes. Set an admin password before use on a shared network.
+3. Follow the first-time setup: connect the desk, set an admin password and choose whether musicians need a PIN. Then choose the channels and AUXes musicians see in **Desk settings**.
 4. Connect musicians through the mobile app or the mixer URL/QR code.
 
 Settings and saved data are kept in `%ProgramData%\EarsMixer` (**Settings folder** in the Start menu). Only administrators and the service can change that folder.
@@ -60,6 +60,7 @@ Requires macOS 13 or later, on Apple silicon or Intel.
 2. Open EarsMixer from Applications. Release builds are signed and notarised by Apple, so macOS opens them without a warning.
 3. Allow incoming connections and local network access when macOS asks.
 4. EarsMixer runs from the menu bar. Click its icon for a panel with the server switch, desk and device status, the mixer QR code and links to the admin dashboard and mixer. **Open at Login**, logs and updates are under the gear button.
+5. Open the admin dashboard from the panel and follow the first-time setup.
 
 From 1.16.1, EarsMixer updates itself in one click. When a new version is out, the panel shows **Install Update…**, which downloads, verifies and installs it, then reopens EarsMixer. Installing restarts the server, so do it between services, not during one. Older versions, including 1.16.0, need 1.16.1 downloaded once by hand.
 
@@ -88,7 +89,7 @@ For a console-connected source deployment, configure the server and run `npm sta
 - `npm run installer:windows` builds the Windows installer into `dist/`; requires Inno Setup 6.7+ and the Windows .NET Framework C# compiler.
 - `npm run installer:macos` builds the macOS dmg into `dist/`; run it on a Mac with the Xcode command line tools and Python 3.9 or later. The disk image window (background with a drag-to-Applications arrow, icon positions) is made with [dmgbuild](https://github.com/dmgbuild/dmgbuild), installed with pinned hashes from [macos/dmg-requirements.txt](macos/dmg-requirements.txt) into `dist/dmgbuild-venv`. The background is drawn by [macos/dmg-background.swift](macos/dmg-background.swift) and the layout is in [macos/dmg-settings.py](macos/dmg-settings.py).
 - GitHub Actions builds release installers from `main`; feature branches remain unpublished until merged. Product metadata and the release tag version come from [installer/version.inc.iss](installer/version.inc.iss).
-- Product version (Windows and macOS): **2.0.0**. Node package version: **2.24.1**, maintained in its separate upstream series.
+- Product version (Windows and macOS): **2.1.0**. Node package version: **2.25.0**, maintained in its separate upstream series.
 
 ### Cloudflare R2 installer uploads
 
@@ -153,6 +154,6 @@ See [CHANGELOG.md](CHANGELOG.md) for release history. Based on [OSCWebMixer2 by 
 
 ## Development checks
 
-Run `npm test` from this repository. For browser or admin changes, run `npm run build` and exercise the affected flow against the mock desk with `npm run dev`.
+Run `npm test` from this repository. To see first-time setup, start the server with an empty config folder (`OSC_WEBMIXER_CONFIG_DIR`); `npm run dev` saves settings first, so it skips setup. For browser or admin changes, run `npm run build` and exercise the affected flow against the mock desk with `npm run dev`.
 
 See [contributor guidance](AGENTS.md), the [design system](DESIGN_SYSTEM.md), the [release plan](PLAN.md) and the [security policy](SECURITY.md). The [public website](https://github.com/joeclack/EarsMixer-Site) lives in a separate repository.

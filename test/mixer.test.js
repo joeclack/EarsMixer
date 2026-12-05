@@ -89,7 +89,6 @@ function createMixer(source = mixerSource, storage = new Map()) {
   };
   const context = vm.createContext({
     document,
-    confirm: () => false,
     localStorage: {
       getItem: key => storage.get(key) || null,
       setItem: (key, value) => storage.set(key, String(value)),
@@ -225,24 +224,35 @@ test("each fader waits for its own finite value and ignores responses for anothe
   assert.equal(mixer.slider(65).value, "0");
 });
 
-test("set all levels off requires confirmation and loaded channels, scopes writes to the selected AUX and clears pending drags", () => {
+test("set all levels off asks in the page first, needs loaded channels, scopes writes to the selected AUX and clears pending drags", () => {
   for (const source of [mixerSource, fs.readFileSync(path.join(__dirname, "../web/mixer.min.js"), "utf8")]) {
     const mixer = createMixer(source);
     const button = mixer.controls.get("setAllLevelsOff");
+    const dialog = mixer.controls.get("allOffDialog");
+    const confirmAllOff = () => mixer.controls.get("allOffForm").dispatchEvent({ type: "submit", preventDefault() {} });
     assert.equal(button.disabled, true);
-    mixer.run("confirm = () => true");
     button.dispatchEvent({ type: "click" });
+    assert.ok(!dialog.open);
     assert.equal(mixer.writes().length, 0);
     mixer.level(2, 2, -20); mixer.level(65, 2, -150);
     assert.equal(button.disabled, false);
-    mixer.run("confirm = () => false");
     button.dispatchEvent({ type: "click" });
+    assert.equal(dialog.open, true);
+    mixer.controls.get("cancelAllOff").dispatchEvent({ type: "click" });
+    assert.equal(dialog.open, false);
     assert.equal(mixer.writes().length, 0);
+    // Switching mix while the dialog is open doesn't turn off the new mix.
+    button.dispatchEvent({ type: "click" });
+    mixer.controls.get("mixSelect").value = "4";
+    confirmAllOff();
+    assert.equal(dialog.open, false);
+    assert.equal(mixer.writes().length, 0);
+    mixer.controls.get("mixSelect").value = "2";
     mixer.slider(2).value = "0.2";
     mixer.slider(2).dispatchEvent({ type: "input" });
-    mixer.run("confirm = () => true");
     mixer.controls.get("channels").children[1].hidden = true;
     button.dispatchEvent({ type: "click" });
+    confirmAllOff();
     mixer.tick(100);
     assert.deepEqual(mixer.writes().map(describe).sort(), ["set 2/2/level", "set 65/2/level"]);
     assert(mixer.writes().every(message => message.set.value === -150));
@@ -250,6 +260,7 @@ test("set all levels off requires confirmation and loaded channels, scopes write
     mixer.socket().close();
     assert.equal(button.disabled, true);
     button.dispatchEvent({ type: "click" });
+    assert.ok(!dialog.open);
     assert.equal(mixer.writes().length, 2);
   }
 });
@@ -260,8 +271,8 @@ test("setting levels off in pan mode preserves pan and targets only send levels"
     mixer.controls.get("panMode").dispatchEvent({ type: "click" });
     mixer.pan(2, 2, 0.6);
     mixer.pan(65, 2, -0.6);
-    mixer.run("confirm = () => true");
     mixer.controls.get("setAllLevelsOff").dispatchEvent({ type: "click" });
+    mixer.controls.get("allOffForm").dispatchEvent({ type: "submit", preventDefault() {} });
     assert.deepEqual(mixer.sends().map(m => m.set.value), [-150, -150]);
     assert(mixer.sends().every(m => m.set.parameter === "level"));
     assert.equal(mixer.slider(2).value, "0.8"); assert.equal(mixer.slider(65).value, "0.2");

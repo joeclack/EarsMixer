@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "preact/hooks";
 import { rgb } from "./format.mjs";
 
 const paths = {
@@ -7,6 +8,7 @@ const paths = {
   templates: <><rect x="3" y="4" width="18" height="16" rx="2" /><line x1="3" y1="9" x2="21" y2="9" /><line x1="9" y1="9" x2="9" y2="20" /></>,
   desk: <><line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="17" x2="20" y2="17" /><circle cx="9" cy="7" r="2.500" /><circle cx="15" cy="17" r="2.500" /></>,
   system: <><rect x="3" y="4" width="18" height="12" rx="2" /><line x1="8" y1="20" x2="16" y2="20" /><line x1="12" y1="16" x2="12" y2="20" /></>,
+  sidebar: <><rect x="3" y="4" width="18" height="16" rx="2" /><line x1="9" y1="4" x2="9" y2="20" /></>,
   link: <><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1" /><path d="M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1" /></>,
 };
 export function Icon({ name, size = 16 }) {
@@ -54,4 +56,39 @@ export function Table({ columns, rows, minWidth = 560, rowKey }) {
       </tr>)}</tbody>
     </table>
   </div>;
+}
+
+// Confirmation drawn in the page. The browser's own confirm() can be turned off
+// by the browser ("prevent this page from creating more dialogs"), which would
+// leave these actions impossible to complete.
+let openConfirm = null;
+export function confirmAction({ title, text, confirm, danger = false }) {
+  return openConfirm ? openConfirm({ title, text, confirm, danger }) : Promise.resolve(false);
+}
+export function ConfirmHost() {
+  const dialog = useRef(null);
+  const [request, setRequest] = useState(null);
+  useEffect(() => {
+    const open = options => new Promise(resolve => setRequest(previous => { previous?.resolve(false); return { ...options, resolve }; }));
+    openConfirm = open;
+    // Only clear the opener if it is still this one, so a host unmounting while another mounts can't remove the new one.
+    return () => { if (openConfirm === open) openConfirm = null; };
+  }, []);
+  useEffect(() => { if (request && !dialog.current.open) dialog.current.showModal(); }, [request]);
+  const finish = ok => {
+    if (dialog.current.open) dialog.current.close();
+    setRequest(previous => { previous?.resolve(ok); return null; });
+  };
+  // Destructive actions start on Cancel, so a stray Enter doesn't confirm them.
+  return <dialog ref={dialog} className="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text"
+    onCancel={event => { event.preventDefault(); finish(false); }}>
+    {request ? <form onSubmit={event => { event.preventDefault(); finish(true); }}>
+      <h2 id="confirm-title">{request.title}</h2>
+      <p id="confirm-text">{request.text}</p>
+      <div className="confirm-actions">
+        <Button onClick={() => finish(false)} autofocus={request.danger}>Cancel</Button>
+        <Button kind={request.danger ? "danger" : "primary"} type="submit" autofocus={!request.danger}>{request.confirm}</Button>
+      </div>
+    </form> : null}
+  </dialog>;
 }

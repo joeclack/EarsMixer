@@ -3,7 +3,7 @@ import { arrowMove, useSortable } from "../sortable.js";
 import { buildItems, clone, emptyConfig, flatten, move, upgrade } from "../templates-model.mjs";
 import { api } from "../api.js";
 import { useAction } from "../hooks.js";
-import { Button, Empty, Grip, Icon, Message, Panel } from "../ui.jsx";
+import { Button, Empty, Grip, Icon, Message, Panel, confirmAction } from "../ui.jsx";
 
 function ChannelRow({ channel, hidden, onHidden, inside, handleClass, onKey }) {
   const name = channel.label || "Channel " + channel.channel;
@@ -108,7 +108,7 @@ export function Templates({ status }) {
   };
   const remove = async () => {
     const template = templates?.find(entry => entry.id === selectedId);
-    if (!template || !window.confirm("Delete template “" + template.name + "”? This cannot be undone. Layouts already loaded by musicians will not change.")) return;
+    if (!template || !await confirmAction({ title: "Delete template “" + template.name + "”?", text: "This cannot be undone. Layouts already loaded by musicians will not change.", confirm: "Delete template", danger: true })) return;
     const done = await run(() => api("/api/admin/templates/" + template.id, { method: "DELETE" }), "Deleted “" + template.name + "”.");
     if (!done) return;
     setDraft(null); setSelectedId(""); await refresh().catch(() => {});

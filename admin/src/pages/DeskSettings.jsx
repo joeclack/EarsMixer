@@ -6,7 +6,7 @@ import { iconPath, instrumentIcons } from "../icons.js";
 import { CHANNEL_COLOURS, CHANNEL_NEUTRALS, channelColourName } from "../../../lib/channel-colours.js";
 import { arrowMove, useSortable } from "../sortable.js";
 import { move } from "../templates-model.mjs";
-import { Button, Empty, Grip, Message, Panel } from "../ui.jsx";
+import { Button, Empty, Grip, Message, Panel, confirmAction } from "../ui.jsx";
 
 // The mixes section takes its name from the desk, such as "AUX mixes".
 const sections = [["connection", "Connection"], ["aux", "Mixes"], ["channels", "Channels"], ["links", "Linked channels"]];
@@ -123,7 +123,7 @@ function LinkedChannels({ disabled }) {
     }
   };
   const remove = async link => {
-    if (!window.confirm("Unlink “" + link.name + "”? Musicians get a fader for each channel again, starting at their current levels. Devices reconnect for a moment.")) return;
+    if (!await confirmAction({ title: "Unlink “" + link.name + "”?", text: "Musicians get a fader for each channel again, starting at their current levels. Devices reconnect for a moment.", confirm: "Unlink", danger: true })) return;
     if (await run(() => api("/api/admin/links/" + encodeURIComponent(link.id), { method: "DELETE" }), "Unlinked “" + link.name + "”.")) await refresh();
   };
   const option = channel => <option key={channel.channel} value={channel.channel}>{String(channel.channel).padStart(2, "0")} {channel.label}</option>;
@@ -212,11 +212,11 @@ export function DeskSettings({ status, reload }) {
   </>;
   const waiting = <Empty>{status.loaded ? "The desk reported none." : "Waiting for the desk. Check the connection settings."}</Empty>;
 
-  return <div className="row">
-    <nav className="panel sub-nav" aria-label="Desk settings sections">
+  return <div className="column">
+    <nav className="sub-nav" aria-label="Desk settings sections">
       {sections.map(([id, title]) => [id, id === "aux" ? connected.mixesLabel : title]).map(([id, title]) => <button type="button" key={id} className={id === section ? "selected" : ""} aria-current={id === section ? "true" : undefined} onClick={() => choose(id)}>{title}</button>)}
     </nav>
-    <div className="column grow-4">
+    <div className="column">
       {section === "connection" ? <Panel title="Connection">
         <div className="field-row">
           <Field label="Server name" className="grow" value={form.serverName} maxLength={63} placeholder="Computer name" onInput={event => set({ serverName: event.currentTarget.value })}
@@ -239,8 +239,7 @@ export function DeskSettings({ status, reload }) {
           <Field label="Web port" className="port" value={form.serverPort} inputMode="numeric" onInput={event => set({ serverPort: event.currentTarget.value })} />
         </div>
         <div className="desk-state">
-          <span className={"dot dot-" + (status.loaded ? "ok" : "warn")}></span>
-          <span className="grow">{status.loaded ? "Desk is answering. Channels: " + form.channels.length + ". " + connected.mixesLabel + ": " + form.aux.length + "." : desk.fields.address ? "Waiting for the desk to answer at " + (form.deskIp || "the address above") + "." : "Waiting for the desk."}</span>
+          <span className={"grow" + (status.loaded ? "" : " text-warn")}>{status.loaded ? "Desk is answering. Channels: " + form.channels.length + ". " + connected.mixesLabel + ": " + form.aux.length + "." : desk.fields.address ? "Waiting for the desk to answer at " + (form.deskIp || "the address above") + "." : "Waiting for the desk."}</span>
           <span className="muted small mono">This server: {form.serverIp}</span>
         </div>
         <label className="check"><Check checked={form.debug} label="Log debug messages" onChange={debug => set({ debug })} /><span>Log debug messages</span></label>

@@ -9,7 +9,6 @@
   <env name="OSC_WEBMIXER_DATA_DIR" value="%ProgramData%\EarsMixer\data" />
   <env name="OSC_WEBMIXER_SERVICE" value="1" />
   <startmode>Automatic</startmode>
-  <delayedAutoStart>true</delayedAutoStart>
   <serviceaccount>
     <domain>NT AUTHORITY</domain>
     <user>LocalService</user>

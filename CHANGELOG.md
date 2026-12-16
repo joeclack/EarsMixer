@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.1.1 — 2026-12-16
+
+Product version: **2.1.1**. Node package version: **2.25.1**.
+
+- **Windows: the server starts as the PC boots**, before anyone signs in. It used to wait about two minutes after boot, so it often seemed to start only once you had signed in. Updating an existing install changes this too.
+
 ## 2.1.0 — 2026-12-05
 
 Product version: **2.1.0**. Node package version: **2.25.0**.

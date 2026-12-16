@@ -208,6 +208,8 @@ begin
   StringChangeEx(ServiceXML, '%ProgramData%\OSCWebMixer2', '%ProgramData%\EarsMixer', True);
   StringChangeEx(ServiceXML, ExpandConstant('{commonappdata}\OSCWebMixer2'), Home, True);
   StringChangeEx(ServiceXML, 'Ears Mixer', 'EarsMixer', True);
+  // Earlier versions delayed the service for a couple of minutes after boot.
+  StringChangeEx(ServiceXML, '<delayedAutoStart>true</delayedAutoStart>', '', True);
   if MigrateLegacyServiceConfig or (ServiceXML <> String(LegacyXML)) then
     if not SaveStringToFile(ExpandConstant('{app}\EarsMixerService.xml'), ServiceXML, False) then
       RaiseException('Cannot migrate the previous service configuration.');
@@ -230,7 +232,7 @@ begin
   Wrapper := ExpandConstant('{app}\EarsMixerService.exe');
   if RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\EarsMixer') then
   begin
-    Command := 'config EarsMixer binPath= "\"' + Wrapper + '\"" start= delayed-auto displayname= "{#AppName}"';
+    Command := 'config EarsMixer binPath= "\"' + Wrapper + '\"" start= auto displayname= "{#AppName}"';
     if not RunChecked(ExpandConstant('{sys}\sc.exe'), Command) then
       RaiseException('Cannot update the EarsMixer service configuration.');
   end

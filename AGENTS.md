@@ -20,4 +20,4 @@ Read [the server and API guide](lib/AGENTS.md) for console, HTTP and WebSocket c
 
 - Use Node.js 22.13+ and npm. Run `npm test` for server changes and `npm run build` for browser or admin asset changes. Use `npm run dev` to exercise the mock console and keep live desk verification explicit in the PR.
 - Edit browser source in `web/mixer.js` and `web/mixer.css`, and admin source in `admin/src/`. Use the package build scripts to regenerate outputs.
-- When changing installed behaviour, consider fresh installs, upgrades, and preservation of settings and data on Windows and macOS. Follow [the release instructions](README.md#packaging-and-releases) for package and product versions.
+- When changing installed behaviour, consider fresh installs, upgrades, and preservation of settings and data on Windows, macOS and Linux, including the Docker image. Follow [the release instructions](README.md#packaging-and-releases) for package and product versions.

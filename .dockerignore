@@ -1,0 +1,12 @@
+# Only what the image needs, so local settings, data and build output stay out.
+*
+!package.json
+!package-lock.json
+!index.js
+!LICENSE
+!lib
+!web
+!admin
+!tools/linux-launcher.cjs
+!installer/version.inc.iss
+**/.DS_Store

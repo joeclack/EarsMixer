@@ -1,0 +1,18 @@
+# EarsMixer on a Linux computer: docker compose up -d
+# Then open http://<this computer's address>:8080/admin
+services:
+  earsmixer:
+    image: ghcr.io/joeclack/earsmixer:latest
+    restart: unless-stopped
+    # Phones find the server with multicast and desks reply over UDP. Both need
+    # the computer's own network, which Docker only shares fully on Linux.
+    network_mode: host
+    environment:
+      # Change this if something else on the computer uses 8080.
+      OSC_WEBMIXER_WEB_PORT: 8080
+    volumes:
+      # Settings, the admin password, the PIN and templates.
+      - earsmixer:/data
+
+volumes:
+  earsmixer:

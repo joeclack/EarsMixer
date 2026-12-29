@@ -197,10 +197,62 @@ jobs:
           compression-level: 0
           retention-days: 30
 
+  linux:
+    name: Linux package and Docker image (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Linux package
+        run: npm run installer:linux
+
+      - name: Check the package installs and answers
+        run: |
+          mkdir "$RUNNER_TEMP/package"
+          tar xzf dist/*-linux-${{ matrix.arch }}.tar.gz -C "$RUNNER_TEMP/package" --strip-components=1
+          sudo "$RUNNER_TEMP/package/install.sh"
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1/api/connection
+          sudo "$RUNNER_TEMP/package/install.sh" --uninstall
+
+      - name: Check the Docker image builds and answers
+        run: |
+          docker build -t earsmixer .
+          docker run -d --name earsmixer --network host earsmixer
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:8080/api/connection || { docker logs earsmixer; exit 1; }
+          docker rm -f earsmixer
+
+      - name: Upload Linux package
+        uses: actions/upload-artifact@v4
+        with:
+          name: EarsMixer-linux-${{ matrix.arch }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
   release:
     name: Publish installers
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: [build, windows-installer, macos-app]
+    needs: [build, windows-installer, macos-app, linux]
     # Sparkle's sign_update tool runs on macOS.
     runs-on: macos-15
     permissions:
@@ -223,6 +275,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: EarsMixer-macos-app
+          path: dist
+
+      - name: Download Linux packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: EarsMixer-linux-*
+          merge-multiple: true
           path: dist
 
       - name: Sign Sparkle appcast
@@ -305,3 +364,37 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./tools/publish-windows-release.ps1 -Repository $env:GITHUB_REPOSITORY -Commit $env:GITHUB_SHA
+
+  docker-image:
+    name: Publish Docker image
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: earsmixer-docker-image
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and push to the GitHub container registry
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          main=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [ "$main" != "$GITHUB_SHA" ]; then
+            echo "A newer commit is on main. Skipping the image for this run."
+            exit 0
+          fi
+          version=$(node -p "require('./lib/product-info.js').productVersion()")
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # Several processors in one tag need a builder other than Docker's default.
+          docker buildx create --use
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.version=$version" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "$image:$version" --tag "$image:latest" --push .

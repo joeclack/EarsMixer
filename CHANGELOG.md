@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 2.2.0 — 2026-12-29
+
+Product version: **2.2.0**. Node package version: **2.26.0**.
+
+- **Linux.** Releases now include a download for 64-bit Linux, on Intel and AMD or ARM (such as a Raspberry Pi). Its install script sets EarsMixer up as a service that starts with the computer. Running it again with a newer download updates the server and keeps your settings.
+- **Docker.** There's an image for Linux computers at `ghcr.io/joeclack/earsmixer`, with a `compose.yaml` to start from. It needs host networking so the app can find the server.
+
 ## 2.1.1 — 2026-12-16
 
 Product version: **2.1.1**. Node package version: **2.25.1**.

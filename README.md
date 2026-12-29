@@ -26,6 +26,7 @@ There are also drivers for the Allen & Heath Qu (`qu.js`) and Soundcraft Ui (`so
 - Bonjour/mDNS server discovery and connection QR codes.
 - Windows service, tray manager and installer.
 - macOS menu bar app.
+- Linux service and Docker image.
 
 ## Repository layout
 
@@ -34,6 +35,7 @@ There are also drivers for the Allen & Heath Qu (`qu.js`) and Soundcraft Ui (`so
 - `config/` — configuration.
 - `installer/` — Windows service/tray support and Inno Setup files.
 - `macos/` — macOS menu bar app.
+- `linux/` — systemd service and install script. `Dockerfile` and `compose.yaml` are for Docker.
 - `tools/` — demo console, development and packaging scripts.
 - `test/`, `.github/workflows/` — checks and release automation.
 
@@ -68,6 +70,54 @@ Turn on **Demo Mode** in the panel to try EarsMixer without a desk: the server r
 
 The server runs while the app is open; quitting the app stops it. Settings, data and logs live in `~/Library/Application Support/EarsMixer`. To update by hand instead, quit EarsMixer and replace it in Applications with the newer version.
 
+## Linux deployment
+
+For 64-bit Linux with systemd, on Intel and AMD (`x64`) or ARM (`arm64`, such as a Raspberry Pi with a 64-bit system). The runtime is included.
+
+1. Download `EarsMixer-<version>-linux-<x64 or arm64>.tar.gz` from [Releases](https://github.com/joeclack/EarsMixer/releases/latest), then unpack and install it. For 2.2.0 on Intel or AMD:
+
+   ```sh
+   tar xzf EarsMixer-2.2.0-linux-x64.tar.gz
+   cd EarsMixer-2.2.0-linux-x64
+   sudo ./install.sh
+   ```
+
+2. Open the admin dashboard address it prints, from any computer on the network, and follow the first-time setup.
+
+EarsMixer runs as the `earsmixer` service under its own user and starts with the computer. Settings and data live in `/var/lib/earsmixer`, and `journalctl -u earsmixer` shows the log. To update, install a newer download the same way. `sudo ./install.sh --uninstall` removes the server and keeps its settings.
+
+- **Firewall:** if the computer has one, allow TCP 80 for musicians and the dashboard and UDP 5353 so the app can find the server. A DiGiCo desk also needs UDP 8000 (the receive port in Desk settings).
+- **Another web port:** if something else uses port 80, run `sudo systemctl edit earsmixer`, add the lines below, then run `sudo systemctl restart earsmixer`.
+
+  ```ini
+  [Service]
+  Environment=OSC_WEBMIXER_WEB_PORT=8080
+  ```
+
+- **Demo mode:** run `sudo touch /var/lib/earsmixer/demo-mode` and restart the service. Delete the file and restart to go back to your desk. To try it without installing, run `OSC_WEBMIXER_DEMO=1 OSC_WEBMIXER_WEB_PORT=8080 ./earsmixer` from the unpacked folder.
+
+## Docker
+
+The image is for Linux computers, on `amd64` and `arm64`. With [compose.yaml](compose.yaml) from this repository in the current folder:
+
+```sh
+docker compose up -d
+```
+
+Or without Compose:
+
+```sh
+docker run -d --name earsmixer --network host --restart unless-stopped -v earsmixer:/data ghcr.io/joeclack/earsmixer
+```
+
+Then open `http://<the computer's address>:8080/admin` and follow the first-time setup. The [Linux firewall ports](#linux-deployment) apply, with TCP 8080 in place of 80.
+
+- **Host networking is needed** for the app to find the server and for the QR code to show the right address. On Docker Desktop for Windows and macOS it doesn't reach the local network properly, so use the installers there.
+- **Web port:** set `OSC_WEBMIXER_WEB_PORT`. The server doesn't run as root, so choose 1024 or higher. The web port in Desk settings has no effect in Docker.
+- **Settings and data** are in the `/data` volume. If you use a folder instead of a volume, make it writable by user ID 1000.
+- **To update:** `docker compose pull && docker compose up -d`.
+- **Demo mode:** set `OSC_WEBMIXER_DEMO=1`.
+
 ## Run from source
 
 Use Node.js **22.13+**:
@@ -88,8 +138,10 @@ For a console-connected source deployment, configure the server and run `npm sta
 - `npm run build` regenerates the browser assets.
 - `npm run installer:windows` builds the Windows installer into `dist/`; requires Inno Setup 6.7+ and the Windows .NET Framework C# compiler.
 - `npm run installer:macos` builds the macOS dmg into `dist/`; run it on a Mac with the Xcode command line tools and Python 3.9 or later. The disk image window (background with a drag-to-Applications arrow, icon positions) is made with [dmgbuild](https://github.com/dmgbuild/dmgbuild), installed with pinned hashes from [macos/dmg-requirements.txt](macos/dmg-requirements.txt) into `dist/dmgbuild-venv`. The background is drawn by [macos/dmg-background.swift](macos/dmg-background.swift) and the layout is in [macos/dmg-settings.py](macos/dmg-settings.py).
+- `npm run installer:linux` builds the Linux package into `dist/` for the processor it runs on. Run it on Linux.
+- `docker build -t earsmixer .` builds the Docker image. Releases push it to `ghcr.io/joeclack/earsmixer` for both processors, tagged with the version and `latest`.
 - GitHub Actions builds release installers from `main`; feature branches remain unpublished until merged. Product metadata and the release tag version come from [installer/version.inc.iss](installer/version.inc.iss).
-- Product version (Windows and macOS): **2.1.1**. Node package version: **2.25.1**, maintained in its separate upstream series.
+- Product version (Windows, macOS, Linux and Docker): **2.2.0**. Node package version: **2.26.0**, maintained in its separate upstream series.
 
 ### Cloudflare R2 installer uploads
 

@@ -4,7 +4,7 @@
     "engines": {
         "node": ">=22.13.0"
     },
-    "version": "2.25.1",
+    "version": "2.26.0",
     "description": "A server that lets musicians control their own monitor mix from their phones, for DiGiCo, Behringer, Midas, Allen & Heath, Yamaha and Soundcraft desks.",
     "author": "Marc Castles",
     "homepage": "https://github.com/joeclack/EarsMixer",
@@ -31,6 +31,7 @@
         "package": "npx pkg . --output \"dist/EarsMixer-${npm_package_version}\"",
         "installer:windows": "node tools/build-installer.cjs",
         "installer:macos": "node tools/build-macos.cjs",
+        "installer:linux": "node tools/build-linux.cjs",
         "build:windows-support": "node tools/build-windows-support.cjs"
     },
     "license": "MIT",

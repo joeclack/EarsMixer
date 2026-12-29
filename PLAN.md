@@ -7,6 +7,8 @@ EarsMixer lets musicians adjust their own AUX mixes on supported desks while eng
 - [x] Bridge DiGiCo SD Series and Quantum consoles to the browser mixer and mobile app.
 - [x] Provide an admin dashboard, discovery, QR connection and shared templates.
 - [x] Provide Windows and macOS installers and a mock desk for development.
+- [x] Provide a Linux package (systemd service) and a Docker image, for x64 and arm64.
+- [ ] **Linux on real hardware.** Install the package and run the Docker image on a physical Linux computer with a desk. Check that phones on Wi-Fi find the server, and the service after a power cycle.
 
 ## Release checks
 

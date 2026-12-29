@@ -23,6 +23,7 @@ if ($installers.Count -ne 1) { throw 'Expected exactly one Windows installer in 
 $installer = $installers[0]
 $macApps = @(Get-ChildItem -LiteralPath $ArtifactDirectory -Filter '*-macos.dmg' -File)
 if ($macApps.Count -gt 1) { throw 'Expected at most one macOS dmg in the downloaded artifacts.' }
+$linuxPackages = @(Get-ChildItem -LiteralPath $ArtifactDirectory -Filter '*-linux-*.tar.gz' -File)
 
 $existingJson = & gh release view $tag --repo $Repository --json isDraft,assets 2>$null
 if ($LASTEXITCODE -eq 0) {
@@ -37,7 +38,7 @@ else {
 
 # Each successful main build refreshes the installers for the current version.
 # Reuse the existing release/tag; --target applies only when creating a new tag.
-$uploads = @($installer.FullName) + @($macApps | ForEach-Object { $_.FullName })
+$uploads = @($installer.FullName) + @($macApps | ForEach-Object { $_.FullName }) + @($linuxPackages | ForEach-Object { $_.FullName })
 # The Sparkle feed for one-click macOS updates. Installed apps read it from the latest release.
 $appcast = Join-Path $ArtifactDirectory 'appcast.xml'
 if (Test-Path -LiteralPath $appcast -PathType Leaf) { $uploads += (Resolve-Path -LiteralPath $appcast).Path }
